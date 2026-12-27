@@ -26,6 +26,7 @@ project/            小站工程，打包的就是它
   src/panels.js     预告板、选卡、打烊和通关
   src/session.js    一轮的进度；archive.js 存云档
 assets/art/         官方原图，不进包
+assets/art/gen/     换图用的 prompt（PROMPTS.md）和生成的原图，不进包
 tools/              生成立绘、字体、音频，数值试跑，自测
 tests/              规则单测
 ```
