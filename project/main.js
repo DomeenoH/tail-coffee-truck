@@ -1,0 +1,170 @@
+// 入口：画布、安全区、生命周期、首屏就绪、主循环。玩法在 scenes/ 和 src/。
+import { createScene as createFeed } from './scenes/feed.js';
+import { loadBest, saveBest } from './src/archive.js';
+import { setFont } from './src/draw.js';
+import { hush, music, nudge } from './src/sound.js';
+import { backdrop, makeLayout } from './src/stage.js';
+
+const ready = dy.deferFeedReady();
+const canvas = document.createElement('canvas');
+document.body.appendChild(canvas);
+const ctx = canvas.getContext('2d');
+const backCanvas = document.createElement('canvas');
+const back = backCanvas.getContext('2d');
+
+const EDGE = { feed: 0, detail: 44 };
+const app = {
+  saveBest,
+  // 宿主控件和手势热区里的点按不归我们管。
+  canTap(event) {
+    const { clientX: x, clientY: y } = event;
+    if (x > window.innerWidth - EDGE[current]) return false;
+    if (!snapshot) return true;
+    const s = snapshot.safeArea;
+    if (x < s.left || x > s.right || y < s.top || y > s.bottom) return false;
+    return !snapshot.avoidAreas.some((a) => x >= a.left && x <= a.right && y >= a.top && y <= a.bottom);
+  },
+};
+
+const scenes = { feed: createFeed(app) };
+let current = 'feed';
+let mounted = null;
+let wanted = 'feed';
+let visible = false;
+let snapshot = null;
+let layout = null;
+let layoutKey = '';
+let frame = null;
+let last = 0;
+let reported = false;
+let loading = null;
+
+function relayout() {
+  const width = window.innerWidth;
+  const height = window.innerHeight;
+  if (!(width > 0 && height > 0)) return;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const key = JSON.stringify([width, height, dpr, current, snapshot]);
+  if (key === layoutKey) return;
+  layoutKey = key;
+  for (const c of [canvas, backCanvas]) {
+    c.width = Math.round(width * dpr);
+    c.height = Math.round(height * dpr);
+  }
+  layout = makeLayout(width, height, dpr, snapshot, current);
+  scenes[current].shop.setLayout(layout);
+  back.setTransform(layout.k, 0, 0, layout.k, layout.ox, layout.oy);
+  backdrop(back, layout);
+}
+
+function draw() {
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.drawImage(backCanvas, 0, 0);
+  ctx.setTransform(layout.k, 0, 0, layout.k, layout.ox, layout.oy);
+  scenes[current].draw(ctx);
+}
+
+function loop(now) {
+  frame = null;
+  if (!visible) return;
+  // 丢帧或切回前台时只补 50 毫秒，避免一下子跳过一大段。
+  const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
+  last = now;
+  scenes[current].tick(dt);
+  draw();
+  frame = requestAnimationFrame(loop);
+}
+
+function run() {
+  if (!visible || frame !== null || !layout) return;
+  last = performance.now();
+  frame = requestAnimationFrame(loop);
+}
+
+function mount(name) {
+  if (mounted && mounted !== name) scenes[mounted].unmount();
+  current = name;
+  relayout();
+  // 只有真正切页才挂载；从后台回来停在原处，结算页也不会被冲掉。
+  if (mounted !== name) scenes[name].mount();
+  mounted = name;
+  if (layout) draw();
+  run();
+}
+
+function loadDetail() {
+  if (!loading) {
+    loading = import('./scenes/detail.js')
+      .then((module) => { scenes.detail = module.createScene(app); })
+      .catch((error) => { loading = null; console.error('详情加载失败', error); throw error; });
+  }
+  return loading;
+}
+
+function sync() {
+  if (wanted === 'feed' || scenes.detail) { mount(wanted); return; }
+  loadDetail().then(() => { if (wanted === 'detail') mount('detail'); }, () => {});
+}
+
+function report() {
+  if (reported || !layout) return;
+  reported = true;
+  ready();
+  setTimeout(() => {
+    loadDetail().catch(() => {});
+    loadBest();
+  }, 0);
+}
+
+for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) {
+  canvas.addEventListener(type, (event) => {
+    if (!visible || !layout || wanted !== current) return;
+    if (type === 'pointerdown') nudge();
+    const rect = canvas.getBoundingClientRect();
+    const x = ((event.clientX - rect.left) / rect.width) * canvas.width;
+    const y = ((event.clientY - rect.top) / rect.height) * canvas.height;
+    scenes[current].pointer(type, { x: (x - layout.ox) / layout.k, y: (y - layout.oy) / layout.k }, event);
+  });
+}
+
+window.addEventListener('resize', () => {
+  snapshot = dy.refreshSafeArea();
+  relayout();
+});
+dy.watchSafeArea((next) => {
+  snapshot = next;
+  relayout();
+});
+
+const family = dy.loadFont ? dy.loadFont('fonts/TailRounded.ttf') : null;
+if (family) setFont(family);
+else {
+  const face = new FontFace('TailRounded', 'url(fonts/TailRounded.ttf)');
+  face.load().then((loaded) => {
+    document.fonts.add(loaded);
+    setFont('TailRounded');
+    layoutKey = '';
+    relayout();
+  }, (error) => console.warn('字体加载失败，先用系统字体', error));
+}
+if (dy.setPreferredFramesPerSecond) dy.setPreferredFramesPerSecond(60);
+
+dy.onLifecycleChange((state) => {
+  visible = state.visible;
+  wanted = state.scene || 'feed';
+  if (!visible) {
+    if (frame !== null) cancelAnimationFrame(frame);
+    frame = null;
+    music(false);
+    hush();
+    return;
+  }
+  music(true);
+  sync();
+  if (state.type === 'show') loadBest();
+});
+
+// 宿主会在后台预启动：即使还不可见，也先把首屏画好再上报。
+relayout();
+if (wanted === 'feed') mount('feed');
+report();
