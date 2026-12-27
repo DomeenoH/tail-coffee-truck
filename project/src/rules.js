@@ -1,99 +1,111 @@
 // 全部玩法数字都在这里，对应 GAME-SPEC.md「数字」一节。
-export const ACT = {
-  brew: { name: '萃取', dur: 0.95, hint: '先萃取呀' },
-  froth: { name: '打奶泡', dur: 0.8, hint: '先打奶泡呀' },
-  pour: { name: '倒奶', dur: 0.75, hint: '该倒奶啦' },
-  lid: { name: '盖盖', dur: 0.42, hint: '先盖上盖子呀' },
-  paw: { name: '贴爪印', dur: 0.4, hint: '还差一枚爪印' },
-  serve: { name: '递出', dur: 0.45, hint: '做好啦，递给客人吧' },
-};
-export const ACTS = ['brew', 'froth', 'pour', 'lid', 'paw', 'serve'];
-
 export const MENU = {
-  americano: { name: '美式', price: 15, steps: ['brew', 'lid', 'paw', 'serve'], notes: ['less', 'noice', 'bone'] },
-  latte: { name: '拿铁', price: 20, steps: ['brew', 'froth', 'pour', 'lid', 'paw', 'serve'], notes: ['less', 'noice', 'foam', 'bone'] },
-  strong: { name: '加浓拿铁', price: 24, steps: ['brew', 'brew', 'froth', 'pour', 'lid', 'paw', 'serve'], notes: ['less', 'noice', 'foam', 'bone'] },
-  cocoa: { name: '热可可', price: 18, steps: ['froth', 'pour', 'lid', 'paw', 'serve'], notes: ['less', 'foam', 'bone'] },
+  americano: { name: '美式', price: 15, coffee: 1, milk: 0 },
+  latte: { name: '拿铁', price: 20, coffee: 1, milk: 1 },
+  cocoa: { name: '热可可', price: 18, coffee: 0, milk: 1 },
+  strong: { name: '加浓', price: 26, coffee: 2, milk: 1 },
+  cookie: { name: '骨头饼干', price: 12, coffee: 0, milk: 0 },
 };
-export const NOTES = { less: '少糖', noice: '去冰', foam: '多奶泡', bone: '加一份骨头' };
+export const DRINKS = ['americano', 'latte', 'cocoa', 'strong'];
 
 export const DAY = {
-  seconds: 95, openHour: 11, closeHour: 18, slots: 3,
-  patienceStart: 48, patienceEnd: 34,
-  spawnStart: 7.5, spawnEnd: 3.2, lastSpawn: 88,
-  bones: 60, noteChance: 0.5,
+  seconds: 95, openHour: 11, closeHour: 18, slots: 3, queueMax: 6,
+  // 高峰段（占一天的比例）来客间隔打折；最后 20 秒是收摊冲刺。
+  peaks: [[0.3, 0.45], [0.58, 0.7], [0.79, 0.93]], peakRate: 0.55,
+  lastSpawn: 88, sprint: 20,
 };
+export const OVEN = { bake: 3.2, ready: 5 };
+// 热度：每点一下机器涨一点，停手就掉；满了进爆单模式。
+export const HEAT = { perTap: 0.03, decay: 0.05, fever: 6, power: 2, tip: 2 };
+// 越火越挤：连击越高，客人来得越密、耐心越短。断了连击就松一口气。
+export const HYPE = { full: 18, gap: 0.4, wait: 0.5 };
+export const hypeOf = (combo) => Math.min(1, combo / HYPE.full);
+export const CROW = { first: 20, gap: 16, flight: 2.6, grab: 0.5 };
+
+// 每天新加一样东西，客人越来越急。gap 来客间隔，wait 每单基础耐心，more 多点一样的概率。
+const PLAN = [
+  { news: '点爆咖啡机！', menu: ['americano', 'latte'], gap: 3.6, wait: 15, more: 0.3, ice: 0, goals: [260, 540, 1000] },
+  { news: '新品：热可可', menu: ['americano', 'latte', 'cocoa'], gap: 3.5, wait: 15, more: 0.4, ice: 0, goals: [320, 700, 1360] },
+  { news: '客人开始要加冰了', menu: ['americano', 'latte', 'cocoa'], gap: 3.4, wait: 14.5, more: 0.5, ice: 0.35, goals: [330, 710, 1370] },
+  { news: '烤箱到货：小心烤糊', menu: ['americano', 'latte', 'cocoa', 'cookie'], gap: 3.3, wait: 14.5, more: 0.55, ice: 0.35, goals: [340, 720, 1380] },
+  { news: '乌鸦盯上了台面的钱', menu: ['americano', 'latte', 'cocoa', 'cookie'], gap: 3.2, wait: 14, more: 0.6, ice: 0.4, crow: true, goals: [350, 730, 1390] },
+  { news: '新品：加浓，两份咖啡', menu: ['americano', 'latte', 'cocoa', 'strong', 'cookie'], gap: 3.1, wait: 14, more: 0.65, ice: 0.4, crow: true, goals: [360, 760, 1400] },
+  { news: '周末大排长龙', menu: ['americano', 'latte', 'cocoa', 'strong', 'cookie'], gap: 2.9, wait: 13.5, more: 0.7, ice: 0.45, crow: true, goals: [370, 770, 1450] },
+  { news: '客人没什么耐心', menu: ['americano', 'latte', 'cocoa', 'strong', 'cookie'], gap: 2.8, wait: 12.5, more: 0.75, ice: 0.45, crow: true, goals: [380, 780, 1460] },
+  { news: '全公园都来了', menu: ['americano', 'latte', 'cocoa', 'strong', 'cookie'], gap: 2.6, wait: 12.5, more: 0.8, ice: 0.5, crow: true, goals: [390, 790, 1470] },
+  { news: '传奇之日', menu: ['americano', 'latte', 'cocoa', 'strong', 'cookie'], gap: 2.45, wait: 12, more: 0.85, ice: 0.5, crow: true, goals: [400, 800, 1480] },
+];
+export const LAST_DAY = PLAN.length;
+
+// 第 10 天以后是无尽加码。
+export function planFor(n) {
+  if (n <= LAST_DAY) return PLAN[n - 1];
+  const extra = n - LAST_DAY;
+  const last = PLAN[LAST_DAY - 1];
+  return {
+    ...last, news: `无尽第 ${extra} 天`,
+    gap: Math.max(1.9, last.gap - extra * 0.05), wait: Math.max(9, last.wait - extra * 0.25),
+    goals: last.goals.map((goal) => goal + extra * 40),
+  };
+}
+
+// 三类升级：机器（少点几下）、食材（多赚钱）、店面（客人更能等、台面更大）。
+export const UPGRADES = {
+  brewer: { name: '咖啡机', kind: '机器', costs: [150, 700, 2200], effect: ['9 下出一份', '8 下出一份', '7 下出一份', '6 下出一份'] },
+  frother: { name: '奶泡机', kind: '机器', costs: [130, 650, 2000], effect: ['7 下出一份', '6 下出一份', '5 下出一份', '4 下，还会自己打'] },
+  twin: { name: '双头萃取', kind: '机器', costs: [3200], effect: ['一次一份咖啡', '一次两份咖啡'] },
+  oven: { name: '烤箱', kind: '机器', costs: [400, 1500], effect: ['一次烤 1 块', '一次烤 2 块', '烤 2 块，永不烤糊'], from: 4 },
+  beans: { name: '好豆子', kind: '食材', costs: [220, 900, 2600], effect: ['原价', '每样多卖 2', '每样多卖 4', '每样多卖 7'] },
+  tray: { name: '出餐台', kind: '店面', costs: [300, 1300], effect: ['4 个格子', '5 个格子', '5 格，原料多存 2 份'] },
+  shade: { name: '遮阳棚', kind: '店面', costs: [200, 850, 2400], effect: ['普通耐心', '耐心 +15%', '耐心 +30%', '耐心 +50%'] },
+  helper: { name: '收银尾巴', kind: '店面', costs: [1800], effect: ['自己收钱', '自动收钱，不怕乌鸦'], from: 5 },
+};
+
+export function statsFor(up = {}) {
+  const lv = (key) => up[key] || 0;
+  return {
+    taps: { coffee: [9, 8, 7, 6][lv('brewer')], milk: [7, 6, 5, 4][lv('frother')] },
+    yield: { coffee: lv('twin') ? 2 : 1, milk: 1 },
+    autoMilk: lv('frother') === 3 ? 1.2 : 0,
+    stock: lv('tray') === 2 ? 6 : 4,
+    batch: lv('oven') ? 2 : 1,
+    neverBurn: lv('oven') === 2,
+    bonus: [0, 2, 4, 7][lv('beans')],
+    tray: lv('tray') ? 5 : 4,
+    patience: [1, 1.15, 1.3, 1.5][lv('shade')],
+    helper: lv('helper') === 1,
+  };
+}
 
 const lerp = (a, b, t) => a + (b - a) * t;
 export const progress = (t) => Math.min(1, Math.max(0, t / DAY.seconds));
-export const patienceAt = (t) => lerp(DAY.patienceStart, DAY.patienceEnd, progress(t));
-export const spawnGapAt = (t) => lerp(DAY.spawnStart, DAY.spawnEnd, progress(t));
+export const inPeak = (t) => DAY.peaks.some(([a, b]) => progress(t) >= a && progress(t) < b);
+export const gapAt = (plan, t) => plan.gap * lerp(1.1, 0.85, progress(t)) * (inPeak(t) ? DAY.peakRate : 1);
 
 export function clockText(t) {
   const minutes = Math.floor(lerp(DAY.openHour, DAY.closeHour, progress(t)) * 6 + 1e-6) * 10;
   return String(Math.floor(minutes / 60)) + ':' + String(minutes % 60).padStart(2, '0');
 }
 
-// 剩余耐心最多给到售价的 30%，连击每杯再加 0.5 金币，10 连封顶。
-export function tipFor(price, patienceRatio, combo) {
-  return Math.round(price * 0.3 * Math.max(0, patienceRatio) + Math.min(combo, 10) * 0.5);
+export const starsFor = (goals, income) => goals.filter((goal) => income >= goal).length;
+
+// 小费看剩余耐心（最多三成）和连击（每单 +1，最多 +12）。
+export function tipFor(price, patienceRatio, combo, fever) {
+  const tip = price * 0.3 * Math.max(0, patienceRatio) + Math.min(combo, 12);
+  return Math.round(tip * (fever ? HEAT.tip : 1));
 }
 
-export const gradeFor = (income) => (income >= 420 ? 'S' : income >= 300 ? 'A' : income >= 190 ? 'B' : 'C');
-
-let nextId = 1;
-export function createOrder(drink, note) {
-  return { id: nextId++, drink, note: note || null, steps: MENU[drink].steps, i: 0, busy: null, queued: false };
-}
-
-export function randomOrder(rand, t, allowBone) {
-  const p = progress(t);
-  const weights = [['americano', 3 - p], ['latte', 3], ['strong', 0.8 + p * 1.6], ['cocoa', 2]];
-  let roll = rand() * weights.reduce((sum, w) => sum + w[1], 0);
-  const drink = (weights.find((w) => (roll -= w[1]) < 0) || weights[1])[0];
-  const pool = MENU[drink].notes.filter((n) => n !== 'bone' || allowBone);
-  return createOrder(drink, rand() < DAY.noteChance ? pool[Math.floor(rand() * pool.length)] : null);
-}
-
-export const nextAct = (order) => order.steps[order.i + (order.busy ? 1 : 0)] || null;
-
-function begin(order, speed) {
-  const act = order.steps[order.i];
-  order.busy = { act, t: 0, dur: ACT[act].dur * speed };
-  return act;
-}
-
-// 返回 start / queued / busy / wrong。制作中可以预存下一步，连着点也不会丢手感。
-export function tapStep(order, act, speed = 1) {
-  const want = nextAct(order);
-  if (order.busy) {
-    if (act === want) { order.queued = true; return 'queued'; }
-    return act === order.busy.act || order.queued ? 'busy' : 'wrong';
+export function randomItems(rand, plan) {
+  let count = 1;
+  if (rand() < plan.more) count += 1;
+  if (count === 2 && rand() < plan.more * 0.5) count += 1;
+  const items = [];
+  while (items.length < count) {
+    const kind = plan.menu[Math.floor(rand() * plan.menu.length)];
+    if (kind === 'cookie' && items.some((item) => item.kind === 'cookie')) continue;
+    items.push({ kind, ice: kind !== 'cookie' && kind !== 'cocoa' && rand() < plan.ice, done: false });
   }
-  if (act !== want) return 'wrong';
-  begin(order, speed);
-  return 'start';
+  return items;
 }
 
-// 推进制作，回调 on('start' | 'done', act)。
-export function tickOrder(order, dt, on, speed = 1) {
-  if (!order.busy) return;
-  order.busy.t += dt;
-  if (order.busy.t < order.busy.dur) return;
-  const { act } = order.busy;
-  order.busy = null;
-  order.i += 1;
-  on('done', act);
-  if (order.queued && order.i < order.steps.length) {
-    order.queued = false;
-    on('start', begin(order, speed));
-  }
-}
-
-// 某个动作做到了第几份：整数是做完的次数，小数是正在做的进度。
-export function amount(order, act) {
-  let n = 0;
-  for (let k = 0; k < order.i; k++) if (order.steps[k] === act) n += 1;
-  if (order.busy && order.busy.act === act) n += Math.min(1, order.busy.t / order.busy.dur);
-  return n;
-}
+export const sameItem = (a, b) => a.kind === b.kind && Boolean(a.ice) === Boolean(b.ice);

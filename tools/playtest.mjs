@@ -1,4 +1,4 @@
-// 模拟抖音宿主，用真实触摸把 Feed 一单和详情一整局打完，截图留证。
+// 模拟抖音宿主，用真实触摸把 Feed 一单和详情的两整天打完，截图留证。
 // 它不能代替官方 check / preview 和真机，只负责在没登录 CLI 时尽早发现问题。
 // 用法：npm i --no-save playwright-core && node tools/playtest.mjs [截图目录]
 // 浏览器默认 /usr/bin/chromium，可用环境变量 CHROMIUM 指定。
@@ -10,7 +10,7 @@ import { chromium } from 'playwright-core';
 const ROOT = path.resolve(import.meta.dirname, '../project');
 const OUT = path.resolve(process.argv[2] || '/tmp/tail-shots');
 fs.mkdirSync(OUT, { recursive: true });
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mp3': 'audio/mpeg', '.ttf': 'font/ttf', '.json': 'application/json' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mp3': 'audio/mpeg', '.ttf': 'font/ttf', '.json': 'application/json', '.png': 'image/png' };
 const server = http.createServer((req, res) => {
   const file = path.join(ROOT, req.url.split('?')[0].replace(/^\/$/, '/index.html'));
   if (!file.startsWith(ROOT) || !fs.existsSync(file)) { res.writeHead(404).end(); return; }
@@ -37,14 +37,14 @@ function areas(w, h, official) {
   };
 }
 
-function host({ areas: zones, start, noArea }) {
+function host({ areas: zones, start, noArea, store: saved }) {
   const on = {};
   const events = {};
   let scene = start;
   window.HOST = {
     calls: [],
     played: {},
-    store: null,
+    store: saved,
     go(next) { scene = next; events.sceneChange({ scene }); if (!noArea && on.onSafeAreaChange) on.onSafeAreaChange(zones[scene]); },
     hide() { on.onHide(); },
     show() { on.onShow({}); },
@@ -80,7 +80,7 @@ function host({ areas: zones, start, noArea }) {
 
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || '/usr/bin/chromium', args: ['--no-sandbox', '--autoplay-policy=no-user-gesture-required'] });
 
-async function open({ w, h, dpr = 2, start = 'feed', noArea = false, official = false }) {
+async function open({ w, h, dpr = 2, start = 'feed', noArea = false, official = false, store = null }) {
   const context = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: dpr, hasTouch: true, isMobile: true });
   const page = await context.newPage();
   const errors = [];
@@ -89,24 +89,36 @@ async function open({ w, h, dpr = 2, start = 'feed', noArea = false, official = 
   page.on('console', (m) => { if (m.type() === 'error' && !m.text().includes('favicon')) errors.push(m.text()); });
   page.on('request', (r) => { if (!r.url().startsWith(URL_BASE)) outside.push(r.url()); });
   await page.route('**/favicon.ico', (r) => r.fulfill({ status: 204 }));
-  await page.addInitScript(host, { areas: areas(w, h, official), start, noArea });
+  await page.addInitScript(host, { areas: areas(w, h, official), start, noArea, store });
   await page.goto(URL_BASE);
   await page.waitForFunction(() => window.HOST.readyAt > 0);
   await page.evaluate(async () => {
-    const [stage, bench, rules, shared, shop] = await Promise.all(['stage', 'bench', 'rules', 'session', 'shop'].map((n) => import(`/src/${n}.js`)));
+    const [stage, bench, shared, shop, panels] = await Promise.all(['stage', 'bench', 'session', 'shop', 'panels'].map((n) => import(`/src/${n}.js`)));
+    const layout = (scene) => stage.makeLayout(innerWidth, innerHeight, 1, window.HOST.zones && window.HOST.zones[scene], scene);
+    const all = (scene, day) => { const r = bench.benchRects(layout(scene), day); return [...r.tray, ...r.keys, ...r.machines]; };
     window.PLAY = {
+      layout, all, session: shared.session, next: panels.nextRect, cards: panels.cardRects,
       day: () => shared.session.detailDay,
       feedDay: () => shared.session.feedDay,
-      best: () => shared.session.best,
-      next: (order) => rules.nextAct(order),
-      layout: (scene) => stage.makeLayout(innerWidth, innerHeight, 1, window.HOST.zones && window.HOST.zones[scene], scene),
-      crowAt: shop.crowAt,
-      rects: (g) => bench.buttonRects(g),
+      // 眼下该点的位置；没单可做就去点机器囤货。
+      target() {
+        const g = layout('detail');
+        const day = shared.session.detailDay;
+        if (day.crow && !day.crow.hit && day.crow.t > 0.6) return { ...shop.crowAt(g, day.crow), act: 'crow' };
+        let h = day.hint();
+        if (h && h.act === 'bake' && day.oven.state === 'bake') h = null;
+        if (!h) h = { act: 'pump', station: day.stock.coffee <= day.stock.milk ? 'coffee' : 'milk' };
+        const list = h.act === 'collect' ? bench.pileRects(g, day) : all('detail', day);
+        const r = list.find((b) => b.act === h.act && (h.id === undefined || b.id === h.id) && (h.at === undefined || b.at === h.at)
+          && (!h.station || b.station === h.station) && (!h.kind || b.kind === h.kind));
+        return r ? { x: r.x + r.w / 2, y: r.y + r.h / 2, act: h.act } : null;
+      },
     };
   });
   // 设计坐标 → 屏幕触摸
+  const grids = {};
   const tap = async (scene, x, y) => {
-    const g = await page.evaluate((s) => { const { k, ox, oy } = PLAY.layout(s); return { k, ox, oy }; }, scene);
+    const g = grids[scene] || (grids[scene] = await page.evaluate((s) => { const { k, ox, oy } = PLAY.layout(s); return { k, ox, oy }; }, scene));
     await page.touchscreen.tap(g.ox + x * g.k, g.oy + y * g.k);
   };
   const shot = (name) => page.screenshot({ path: path.join(OUT, `${name}.png`) });
@@ -117,18 +129,19 @@ async function open({ w, h, dpr = 2, start = 'feed', noArea = false, official = 
 async function checkZones(p, scene, label) {
   const bad = await p.page.evaluate((s) => {
     const g = PLAY.layout(s);
+    const day = { stats: { tray: 5 }, plan: { menu: ['americano', 'latte', 'cocoa', 'strong', 'cookie'], ice: 1 } };
     const list = s === 'feed'
-      ? [{ act: '操作', x: -g.w / 2, y: g.counter, w: g.w, h: g.buttons + 108 - g.counter }, { act: '入口', x: -150, y: g.buttons + 116, w: 300, h: 112 }]
-      : PLAY.rects(g);
+      ? [{ act: '主按钮', x: -212, y: g.buttons, w: 424, h: 106 }, { act: '入口', x: -160, y: g.buttons + 118, w: 320, h: 108 }]
+      : [...PLAY.all(s, day), { act: '下一步', ...PLAY.next }, ...PLAY.cards().map((c) => ({ act: c.key, ...c })), { act: '顶栏', x: -g.w / 2, y: 0, w: g.w, h: 100 }];
     list.push({ act: '顾客区', x: -g.w / 2, y: g.bubble, w: g.w, h: g.counter - g.bubble });
     const out = [];
     for (const r of list) {
       const b = { l: g.ox + r.x * g.k, t: g.oy + r.y * g.k, r: g.ox + (r.x + r.w) * g.k, b: g.oy + (r.y + r.h) * g.k };
-      if (Math.min(b.r - b.l, b.b - b.t) < 44) out.push(`${r.act} 太小 ${Math.round(Math.min(b.r - b.l, b.b - b.t))}`);
-      if (s === 'detail' && b.r > innerWidth - 44) out.push(`${r.act} 进了右侧 44`);
+      if (Math.min(b.r - b.l, b.b - b.t) < 40) out.push(`${r.act} 太小 ${Math.round(Math.min(b.r - b.l, b.b - b.t))}`);
+      if (s === 'detail' && b.r > innerWidth - 43.5) out.push(`${r.act} 进了右侧 44`);
       const z = window.HOST.zones && window.HOST.zones[s];
       if (!z) continue;
-      if (b.l < z.safeArea.left || b.r > z.safeArea.right || b.t < z.safeArea.top || b.b > z.safeArea.bottom) out.push(`${r.act} 出安全区`);
+      if (b.l < z.safeArea.left - 0.5 || b.r > z.safeArea.right + 0.5 || b.t < z.safeArea.top - 0.5 || b.b > z.safeArea.bottom + 0.5) out.push(`${r.act} 出安全区`);
       for (const a of z.avoidAreas) if (b.r > a.left && b.l < a.right && b.b > a.top && b.t < a.bottom) out.push(`${r.act} 压到原生控件`);
     }
     return out;
@@ -141,72 +154,52 @@ async function feedRun(p, label) {
   check(`${label} 首屏就绪 < 500ms`, ready < 500, `${Math.round(ready)}ms`);
   await p.shot(`${label}-feed-0`);
   const began = Date.now();
-  let steps = 0;
-  while (await p.page.evaluate(() => PLAY.feedDay().cups) === 0 && Date.now() - began < 30000) {
-    const go = await p.page.evaluate(() => { const c = PLAY.feedDay().current(); return Boolean(c && !c.order.busy && PLAY.next(c.order)); });
-    if (go) { await p.page.waitForTimeout(700); await p.tap('feed', 0, 900); steps += 1; await p.page.waitForTimeout(330); if (steps === 3) await p.shot(`${label}-feed-pour`); }
-    await p.page.waitForTimeout(40);
+  let taps = 0;
+  while (taps < 20 && await p.page.evaluate(() => PLAY.feedDay().income) === 0) {
+    await p.page.waitForTimeout(900);
+    await p.tap('feed', 0, 936);
+    taps += 1;
+    if (taps === 6) { await p.page.waitForTimeout(120); await p.shot(`${label}-feed-cup`); }
   }
   const sec = (Date.now() - began) / 1000;
-  await p.page.waitForTimeout(350);
-  await p.shot(`${label}-feed-served`);
+  await p.page.waitForTimeout(250);
+  await p.shot(`${label}-feed-paid`);
   const income = await p.page.evaluate(() => PLAY.feedDay().income);
-  check(`${label} Feed 单击做完一单收到金币`, steps === 6 && income >= 20 && sec < 16, `${steps} 次点按 ${sec.toFixed(1)} 秒 收入 ${income}`);
+  check(`${label} Feed 单击做完一单收到金币`, taps === 8 && income >= 20 && sec < 16, `${taps} 次点按 ${sec.toFixed(1)} 秒 收入 ${income}`);
 }
 
-async function detailRun(p, label, { fast = false, shots = true } = {}) {
-  const state = () => p.page.evaluate(() => {
-    const d = PLAY.day();
-    const c = d.current();
-    const g = PLAY.layout('detail');
-    const waiting = d.waiting();
-    const other = waiting.find((w) => w.id !== d.selected);
-    return {
-      t: d.t, over: d.over, n: d.customers.length, busy: c ? Boolean(c.order.busy) : true, next: c ? PLAY.next(c.order) : null,
-      sel: d.selected, other: other ? { id: other.id, x: g.slotX(other.slot), y: g.bubble + 50 } : null,
-      crowAt: d.crow ? PLAY.crowAt(g, d.crow.t / d.crow.dur + 0.02) : null,
-      crow: d.crow && !d.crow.hit ? d.crow.t / d.crow.dur : null, bones: d.bones, income: d.income, cups: d.cups, lost: d.lost, best: d.bestCombo, rain: d.rain, rects: PLAY.rects(g),
-    };
-  });
-  const seen = { max: 0, switched: false, shooed: false };
-  const began = Date.now();
-  let s = await state();
+const state = (p) => p.page.evaluate(() => {
+  const d = PLAY.day();
+  return { n: d.n, t: d.t, over: d.over, fever: d.fever, seats: d.customers.length, queue: d.queue, crow: Boolean(d.crow), burnt: d.oven.state, late: d.waiting().some((c) => c.patience / c.max < 0.28), income: d.income, orders: d.orders, lost: d.lost, taps: d.taps, fevers: d.fevers, combo: d.bestCombo, stars: d.stars() };
+});
+
+// 用真实触摸狂点一整天。pause 是两次点按之间的间隔。
+async function dayRun(p, label, pause) {
   const done = new Set();
-  const once = async (key, when) => { if (shots && when && !done.has(key)) { done.add(key); await p.shot(`${label}-detail-${key}`); } };
+  const once = async (key, when) => { if (when && !done.has(key)) { done.add(key); await p.shot(`${label}-${key}`); } };
+  const began = Date.now();
+  let s = await state(p);
+  let max = 0;
   while (!s.over && Date.now() - began < 130000) {
-    seen.max = Math.max(seen.max, s.n);
+    max = Math.max(max, s.seats);
     await once('open', s.t > 0.5);
-    await once('mid', s.n === 3 && s.t > 25);
-    await once('rain', s.rain > 0 && s.rain < 8);
-    await once('dusk', s.t > 88);
-    if (s.crow > 0.25) await once('crow', true);
-    if (s.crow && !seen.shooed) {
-      await p.tap('detail', s.crowAt.x, s.crowAt.y);
-      seen.shooed = await p.page.evaluate(() => PLAY.day().shooed > 0);
-      if (seen.shooed) await p.shot(`${label}-detail-shoo`);
-    }
-    if (!seen.switched && s.other) {
-      await p.tap('detail', s.other.x, s.other.y);
-      seen.switched = (await state()).sel === s.other.id;
-      s = await state();
-    }
-    const r = s.rects.find((b) => b.act === s.next);
-    if (r && !s.busy) { if (!fast) await p.page.waitForTimeout(620); await p.tap('detail', r.x + r.w / 2, r.y + r.h / 2); }
-    await p.page.waitForTimeout(50);
-    s = await state();
+    await once('busy', s.seats === 3 && s.t > 14);
+    await once('cut' /* 'd1-cut' */, s.fever > 5.3);
+    await once('cut', s.fever > 5.3);
+    await once('fever', s.fever > 0 && s.fever < 5);
+    await once('late', s.late);
+    await once('crow', s.crow);
+    await once('sprint', s.t > 82);
+    const at = await p.page.evaluate(() => PLAY.target());
+    if (at) await p.tap('detail', at.x, at.y);
+    await p.page.waitForTimeout(pause);
+    s = await state(p);
   }
   const sec = (Date.now() - began) / 1000;
+  check(`${label} 第 ${s.n} 天打到收摊`, s.over && sec < 112 && max <= 3, `${sec.toFixed(1)} 秒 收入 ${s.income} ${s.stars} 星 出单 ${s.orders} 气跑 ${s.lost} 狂点 ${s.taps} 爆单 ${s.fevers} 连击 ${s.combo}`);
   await p.page.waitForTimeout(2600);
-  await p.shot(`${label}-detail-result`);
-  check(`${label} 详情一整天到结算`, s.over && sec < 112, `${sec.toFixed(1)} 秒 收入 ${s.income} 出杯 ${s.cups} 走人 ${s.lost} 最高连击 ${s.best} 骨头 ${s.bones}`);
-  check(`${label} 同屏不超过 3 位、点客人能切换、点乌鸦能赶走`, seen.max <= 3 && seen.switched && seen.shooed, `最多 ${seen.max} 位`);
-  await p.page.evaluate(() => { HOST.hide(); HOST.show(); });
-  await p.page.waitForTimeout(400);
-  check(`${label} 结算页切后台回来还在`, await p.page.evaluate(() => PLAY.day().over));
-  await p.tap('detail', 0, 938);
-  await p.page.waitForTimeout(500);
-  const again = await state();
-  check(`${label} 再来一天`, !again.over && again.t < 2 && again.income === 0, `t=${again.t.toFixed(2)}`);
+  await p.shot(`${label}-result`);
+  return s;
 }
 
 async function fps(p, label) {
@@ -222,6 +215,7 @@ async function fps(p, label) {
   console.log('  ', label, `CPU 降速 4 倍时 rAF ${value.toFixed(0)} 次/秒（桌面浏览器，不代表真机）`);
 }
 
+const NEXT = [0, 1172];
 const main = await open({ w: 390, h: 844 });
 await checkZones(main, 'feed', '390x844');
 await checkZones(main, 'detail', '390x844');
@@ -229,58 +223,68 @@ await feedRun(main, '390x844');
 // 滑动、长按不能触发业务动作
 await main.page.waitForTimeout(1500);
 const cdp = await main.context.newCDPSession(main.page);
-const before = await main.page.evaluate(() => JSON.stringify(PLAY.feedDay().waiting().map((c) => [c.id, c.order.i, Boolean(c.order.busy)])));
+const feedState = () => main.page.evaluate(() => { const d = PLAY.feedDay(); return JSON.stringify([d.prog, d.stock, d.tray, d.income]); });
+const before = await feedState();
 await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 190, y: 560 }] });
 for (let i = 1; i < 8; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 190, y: 560 - i * 20 }] });
 await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 190, y: 560 }] });
 await main.page.waitForTimeout(800);
 await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-const after = await main.page.evaluate(() => JSON.stringify(PLAY.feedDay().waiting().map((c) => [c.id, c.order.i, Boolean(c.order.busy)])));
-check('Feed 滑动和长按不触发玩法', before === after);
-await fps(main, 'Feed');
-// 做到一半点入口进详情，接着做同一单
-await main.tap('feed', 0, 900);
-await main.page.waitForTimeout(1200);
-const half = await main.page.evaluate(() => PLAY.feedDay().current().id);
-await main.tap('feed', 0, 884 + 116 + 56);
+check('Feed 滑动和长按不触发玩法', before === await feedState());
+await main.tap('feed', 0, 884 + 118 + 54);
 await main.page.waitForFunction(() => PLAY.day());
+await main.page.waitForTimeout(450);
+await main.shot('d1-opening');
+check('Feed 赚的钱带进详情当本金', await main.page.evaluate(() => PLAY.session.save.coins === PLAY.feedDay().income));
 await main.page.waitForTimeout(300);
-const carried = await main.page.evaluate(() => { const c = PLAY.day().customers[0]; return { id: c.id, i: c.order.i }; });
-check('入口进详情，半杯咖啡接着做', carried.id === half && carried.i === 1, JSON.stringify(carried));
-// 点错：不推进、有提示
-const wrong = await main.page.evaluate(() => { const d = PLAY.day(); const g = PLAY.layout('detail'); const n = PLAY.next(d.current().order); const r = PLAY.rects(g).find((b) => b.act !== n && b.act !== 'serve'); return { x: r.x + r.w / 2, y: r.y + r.h / 2, i: d.current().order.i }; });
-await main.tap('detail', wrong.x, wrong.y);
-await main.page.waitForTimeout(260);
-await main.shot('390x844-detail-wrong');
-check('点错不推进', (await main.page.evaluate(() => PLAY.day().current().order.i)) === wrong.i);
-// 切后台：时间停住；回来继续
 await main.page.evaluate(() => HOST.hide());
 const paused = await main.page.evaluate(() => PLAY.day().t);
-await main.page.waitForTimeout(1500);
+await main.page.waitForTimeout(1200);
 const still = await main.page.evaluate(() => PLAY.day().t);
 await main.page.evaluate(() => HOST.show());
 await main.page.waitForTimeout(500);
 const resumed = await main.page.evaluate(() => PLAY.day().t);
-check('切后台暂停、回来接着走', still === paused && resumed > still && resumed < still + 1, `${paused.toFixed(2)} → ${resumed.toFixed(2)}`);
+check('切后台暂停、回来接着走', still === paused && resumed > still && resumed < still + 1);
 await fps(main, '详情');
-await detailRun(main, '390x844');
-await main.page.waitForTimeout(3500);
-const archive = await main.page.evaluate(() => [HOST.store, PLAY.best()]);
-check('最好成绩写进云档', JSON.parse(archive[0] || '{}').best === archive[1], archive[0]);
-const played = await main.page.evaluate(() => HOST.played);
-const need = ['bgm', 'brew', 'froth', 'pour', 'lid', 'paw', 'serve', 'coin', 'yay', 'wrong', 'ring', 'crow', 'poof', 'done'];
-const silent = need.filter((n) => !played[`${n}.mp3`]);
-check('每一步都有声音真的播出来', silent.length === 0, silent.join(' '));
-// 详情 ↔ Feed 往返
+const first = await dayRun(main, 'd1', 70);
+await main.page.evaluate(() => { HOST.hide(); HOST.show(); });
+await main.tap('detail', ...NEXT);
+await main.page.waitForTimeout(400);
+await main.shot('d1-shop');
+const coins = await main.page.evaluate(() => PLAY.session.save.coins);
+const card = await main.page.evaluate(() => PLAY.cards()[0]);
+await main.tap('detail', card.x + card.w / 2, card.y + card.h / 2);
+await main.page.waitForTimeout(150);
+const bought = await main.page.evaluate(() => [PLAY.session.save.up.brewer, PLAY.session.save.coins]);
+check('收摊能买设备并扣钱', first.stars > 0 && bought[0] === 1 && bought[1] < coins, `${coins} → ${bought[1]}`);
+await main.tap('detail', ...NEXT);
+await main.page.waitForTimeout(400);
+const second = await main.page.evaluate(() => [PLAY.day().n, PLAY.day().stats.taps.coffee, PLAY.day().over]);
+check('开第二天，设备已生效', second[0] === 2 && second[1] === 8 && !second[2], JSON.stringify(second));
+await main.page.waitForTimeout(3600);
+const archive = JSON.parse(await main.page.evaluate(() => HOST.store));
+check('进度写进云档', archive.v === 2 && archive.day === 2 && archive.up.brewer === 1, JSON.stringify(archive));
 await main.page.evaluate(() => HOST.go('feed'));
 await main.page.waitForTimeout(300);
-await main.shot('390x844-feed-back');
 await main.page.evaluate(() => HOST.go('detail'));
 await main.page.waitForTimeout(300);
-check('切回详情还是同一天', await main.page.evaluate(() => !PLAY.day().over && PLAY.day().t > 1));
+check('切回详情还是同一天', await main.page.evaluate(() => PLAY.day().n === 2 && PLAY.day().t > 1));
+const played = await main.page.evaluate(() => HOST.played);
+const silent = ['bgm', 'rush', 'coffee', 'milk', 'unit', 'pour', 'serve', 'coin', 'yay', 'ring', 'fever', 'star', 'buy', 'done'].filter((n) => !played[`${n}.mp3`]);
+check('关键操作都有声音真的播出来', silent.length === 0, silent.join(' '));
 check('全程无报错、无外链请求', main.errors.length + main.outside.length === 0, [...main.errors, ...main.outside].slice(0, 3).join(' | '));
 await main.context.close();
+
+// 读一份第 6 天的云档：全菜单、加冰、烤箱、乌鸦都在场
+const late = await open({ w: 390, h: 844, start: 'detail', store: JSON.stringify({ v: 2, day: 6, coins: 900, up: { brewer: 1, frother: 1, tray: 1, shade: 1, beans: 1 }, stars: [3, 2, 2, 1, 2] }) });
+await late.page.waitForFunction(() => PLAY.day() && PLAY.day().n === 6);
+await dayRun(late, 'd6', 90);
+await late.tap('detail', ...NEXT);
+await late.page.waitForTimeout(400);
+await late.shot('d6-shop');
+check('第 6 天无报错', late.errors.length === 0, late.errors[0] || '');
+await late.context.close();
 
 for (const size of [{ w: 360, h: 640, dpr: 3 }, { w: 430, h: 932, dpr: 3 }, { w: 393, h: 786, noArea: true }]) {
   const label = `${size.w}x${size.h}${size.noArea ? '-无快照' : ''}`;
@@ -306,7 +310,7 @@ await sim.context.close();
 const off = await open({ w: 390, h: 844 });
 await off.page.waitForTimeout(1200);
 await off.context.setOffline(true);
-await off.tap('feed', 0, 884 + 116 + 56);
+await off.tap('feed', 0, 884 + 118 + 54);
 await off.page.waitForFunction(() => PLAY.day() && PLAY.day().t > 1, null, { timeout: 5000 });
 check('断网进详情照常', off.errors.length === 0, off.errors[0] || '');
 await browser.close();

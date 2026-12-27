@@ -2,8 +2,8 @@
 import { INK, box, ell, fluff, line, paw, shape, text } from './draw.js';
 
 export const PLANS = {
-  feed: { w: 440, h: 1112, awning: 72, tail: 206, tailScale: 0.84, sill: 316, bubble: 332, bubbleH: 116, bubbleW: 142, head: 528, animal: 0.88, counter: 612, base: 818, track: 854, buttons: 884 },
-  detail: { w: 548, h: 1262, awning: 152, tail: 296, tailScale: 0.94, sill: 418, bubble: 438, bubbleH: 104, bubbleW: 172, head: 624, animal: 1, counter: 716, base: 926, track: 964, buttons: 1000 },
+  feed: { w: 440, h: 1112, awning: 72, tail: 262, sill: 316, bubble: 332, bubbleH: 112, bubbleW: 138, head: 522, animal: 0.88, counter: 604, front: 656, trayY: 668, trayH: 84, machY: 764, machH: 108, buttons: 884 },
+  detail: { w: 548, h: 1262, awning: 176, tail: 268, sill: 424, bubble: 432, bubbleH: 112, bubbleW: 174, head: 618, animal: 1, counter: 704, front: 756, trayY: 768, trayH: 100, keyY: 882, keyH: 104, heatY: 996, machY: 1024, machH: 234 },
 };
 
 // 从宿主快照里找一块左右对称、避开所有原生控件、能把内容放得最大的矩形（逻辑像素）。
@@ -39,9 +39,11 @@ export function makeLayout(width, height, dpr, snapshot, scene) {
   const plan = PLANS[scene];
   const safe = safeBox(width, height, snapshot, scene);
   const k = Math.min((safe.half * 2) / plan.w, (safe.bottom - safe.top) / plan.h);
-  const oy = safe.top + ((safe.bottom - safe.top) - plan.h * k) * (scene === 'feed' ? 0.7 : 0.5);
+  // 竖屏多出来的高度都给狂点的机器，越大越好点。
+  const spare = scene === 'detail' ? Math.min(170, (safe.bottom - safe.top) / k - plan.h) : 0;
+  const oy = safe.top + ((safe.bottom - safe.top) - (plan.h + spare) * k) * (scene === 'feed' ? 0.7 : 0.5);
   return {
-    ...plan, scene, k: k * dpr, ox: (width / 2) * dpr, oy: oy * dpr,
+    ...plan, machH: plan.machH + spare, scene, k: k * dpr, ox: (width / 2) * dpr, oy: oy * dpr,
     left: -width / 2 / k, right: width / 2 / k, top: -oy / k, bottom: (height - oy) / k,
     slotX: (slot) => [0, -1, 1][slot] * (plan.w / 3),
   };
@@ -81,6 +83,14 @@ function park(ctx, g) {
   ctx.fillRect(g.left, horizon + 10, g.right - g.left, 200);
 }
 
+// 奶油色的波浪边。按绝对坐标取样，分两次画也接得上。
+function cream(ctx, x0, x1, y) {
+  const points = [[x0, y + 8]];
+  for (let x = x0; x < x1; x += 10) points.push([x, y - 5 + Math.sin(x / 21) * 7]);
+  points.push([x1, y - 5 + Math.sin(x1 / 21) * 7], [x1, y + 8]);
+  shape(ctx, points, '#fdeeda');
+}
+
 function truck(ctx, g) {
   const half = g.w / 2 + 42;
   const top = g.awning - 34;
@@ -89,11 +99,11 @@ function truck(ctx, g) {
     ell(ctx, side * (half - 78), floor - 14, 44, 44, '#5f4b45', INK, 6);
     ell(ctx, side * (half - 78), floor - 14, 20, 20, '#f2dcb8', INK, 5);
   }
-  box(ctx, -half, top, half * 2, floor - top - 26, 44, '#fff1d8', INK, 6);
-  shape(ctx, [[-half + 3, g.sill + 60], [half - 3, g.sill + 60], [half - 3, floor - 66], [half - 4, floor - 30, half - 42, floor - 29], [-half + 42, floor - 29], [-half + 4, floor - 30, -half + 3, floor - 66]], '#76b9aa');
-  line(ctx, [[-half + 3, g.sill + 60], [half - 3, g.sill + 60]], INK, 5);
+  box(ctx, -half, top, half * 2, floor - top - 26, 44, '#a35a3c', INK, 6);
+  shape(ctx, [[-half + 3, g.sill + 60], [half - 3, g.sill + 60], [half - 3, floor - 66], [half - 4, floor - 30, half - 42, floor - 29], [-half + 42, floor - 29], [-half + 4, floor - 30, -half + 3, floor - 66]], '#fdeeda');
+  cream(ctx, -half + 3, half - 3, g.sill + 60);
   // 招牌
-  box(ctx, -128, top - 34, 256, 58, 20, '#5fa796', INK, 6);
+  box(ctx, -128, top - 34, 256, 58, 20, '#5f3013', INK, 6);
   paw(ctx, -98, top - 5, 15, '#ffd98a');
   // 窗洞和屋里
   const ww = g.w - 36;
@@ -111,11 +121,11 @@ function truck(ctx, g) {
 // 窗台下面的车身。尾巴画完后再盖一遍，挡住窗台以下的身体。
 export function skirt(ctx, g) {
   const ww = g.w - 24;
-  ctx.fillStyle = '#fff1d8';
+  ctx.fillStyle = '#a35a3c';
   ctx.fillRect(-ww / 2, g.sill, ww, 60);
-  ctx.fillStyle = '#76b9aa';
+  ctx.fillStyle = '#fdeeda';
   ctx.fillRect(-ww / 2, g.sill + 60, ww, g.counter - g.sill - 60);
-  line(ctx, [[-ww / 2, g.sill + 60], [ww / 2, g.sill + 60]], INK, 5);
+  cream(ctx, -ww / 2, ww / 2, g.sill + 60);
 }
 
 export function awning(ctx, g) {
@@ -131,13 +141,13 @@ export function awning(ctx, g) {
     ctx.lineTo(x + w, y + 32);
     ctx.arc(x + w / 2, y + 32, w / 2, 0, Math.PI);
     ctx.closePath();
-    ctx.fillStyle = i % 2 ? '#fff6e6' : '#f08d79';
+    ctx.fillStyle = i % 2 ? '#fff6e6' : '#ec8a4e';
     ctx.fill();
     ctx.strokeStyle = INK;
     ctx.lineWidth = 4.5;
     ctx.stroke();
   }
-  box(ctx, -half - 8, y - 14, half * 2 + 16, 18, 9, '#d9705f', INK, 5);
+  box(ctx, -half - 8, y - 14, half * 2 + 16, 18, 9, '#c9602f', INK, 5);
 }
 
 export function sill(ctx, g) {
@@ -149,7 +159,7 @@ export function sill(ctx, g) {
 export function counter(ctx, g) {
   const width = g.right - g.left + 40;
   const x = g.left - 20;
-  const front = g.track - 24;
+  const { front } = g;
   ctx.fillStyle = '#efc48d';
   ctx.fillRect(x, g.counter, width, front - g.counter);
   for (let y = g.counter + 46; y < front; y += 48) line(ctx, [[g.left, y], [g.right, y]], 'rgba(178,116,66,.28)', 4);
@@ -196,20 +206,20 @@ export function daylight(ctx, g, p) {
   if (dusk > 0) { ctx.fillStyle = `rgba(86,62,120,${dusk.toFixed(3)})`; ctx.fillRect(g.left, g.top, g.right - g.left, g.bottom - g.top); }
 }
 
-export function rainfall(ctx, g, t, strength) {
-  if (strength <= 0) return;
-  ctx.fillStyle = `rgba(130,170,205,${(0.2 * strength).toFixed(3)})`;
-  ctx.fillRect(g.left, g.top, g.right - g.left, g.counter - g.top);
-  ctx.beginPath();
+// 四边压进来的红光：有人快等不及了，或者进了爆单。
+export function alarm(ctx, g, strength, rgb) {
+  if (strength <= 0.01) return;
   const w = g.right - g.left;
-  const h = g.counter - g.top;
-  for (let i = 0; i < 60; i++) {
-    const x = g.left + ((i * 97.3 + t * 60) % w);
-    const y = g.top + ((i * 173.7 + t * 820) % h);
-    ctx.moveTo(x, y);
-    ctx.lineTo(x - 5, y + 24);
-  }
-  ctx.strokeStyle = `rgba(255,255,255,${(0.6 * strength).toFixed(3)})`;
-  ctx.lineWidth = 3;
-  ctx.stroke();
+  const h = g.bottom - g.top;
+  const edge = (x0, y0, x1, y1, x, y, ww, hh) => {
+    const grad = ctx.createLinearGradient(x0, y0, x1, y1);
+    grad.addColorStop(0, `rgba(${rgb},${(0.5 * strength).toFixed(3)})`);
+    grad.addColorStop(1, `rgba(${rgb},0)`);
+    ctx.fillStyle = grad;
+    ctx.fillRect(x, y, ww, hh);
+  };
+  edge(g.left, 0, g.left + 90, 0, g.left, g.top, 90, h);
+  edge(g.right, 0, g.right - 90, 0, g.right - 90, g.top, 90, h);
+  edge(0, g.top, 0, g.top + 130, g.left, g.top, w, 130);
+  edge(0, g.bottom, 0, g.bottom - 130, g.left, g.bottom - 130, w, 130);
 }

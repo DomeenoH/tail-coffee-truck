@@ -1,27 +1,24 @@
-// Feed：只认独立单击。点操作区推进一步，做完一单收金币；另有一个进详情的入口。
+// Feed：平台只允许独立单击，所以每一下都单独算数，不看点得快不快；狂点在详情页。
 import { createDay } from '../src/day.js';
 import { INK, at, box, line, paw, text, wave } from '../src/draw.js';
-import { createOrder } from '../src/rules.js';
+import { MENU } from '../src/rules.js';
 import { session } from '../src/session.js';
-import { createShop } from '../src/shop.js';
+import { createShop, inside } from '../src/shop.js';
 
 const TAP_SLOP = 14;
 const TAP_TIME = 600;
+const LABEL = { collect: '收钱！', serve: '递出去！', bake: '烤饼干' };
+const STATION = { coffee: '点一下萃取', milk: '点一下打奶' };
 
 export function createScene(app) {
   const shop = createShop('feed');
   let press = null;
   let entering = false;
+  let pushed = 0;
   let t = 0;
 
-  const entry = () => {
-    const g = shop.layout;
-    return { x: -150, y: g.buttons + 116, w: 300, h: 112 };
-  };
-  const inEntry = (p) => {
-    const r = entry();
-    return p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h;
-  };
+  const main = () => ({ x: -212, y: shop.layout.buttons, w: 424, h: 106 });
+  const entry = () => ({ x: -160, y: shop.layout.buttons + 118, w: 320, h: 108 });
 
   async function enter() {
     if (entering) return;
@@ -34,14 +31,26 @@ export function createScene(app) {
     entering = false;
   }
 
+  function drawMain(ctx) {
+    const r = main();
+    const h = shop.day.hint();
+    const label = !h ? '下一位！' : h.act === 'pump' ? STATION[h.station] : h.act === 'make' ? `做${MENU[h.kind].name}！` : LABEL[h.act];
+    const s = 1 + wave(t, 8) * 0.02;
+    at(ctx, 0, r.y + r.h / 2, s, s, 0, () => {
+      box(ctx, -r.w / 2, -r.h / 2 + 9, r.w, r.h - 9, 36, '#a93c31', INK, 6);
+      box(ctx, -r.w / 2, -r.h / 2 + pushed * 8, r.w, r.h - 11, 36, '#ff6a4a', INK, 6);
+      text(ctx, label, 0, pushed * 8 - 1, 50, '#fffdf6', { outline: INK, width: 11, max: r.w - 40 });
+    });
+  }
+
   function drawEntry(ctx) {
     const r = entry();
-    const s = 1 + wave(t, 3) * 0.012;
-    at(ctx, r.x + r.w / 2, r.y + r.h / 2, s, s, 0, () => {
-      box(ctx, -r.w / 2, -34, r.w, 68, 34, '#fff6e2', INK, 5);
-      paw(ctx, -106, 0, 17, '#f08d79');
-      text(ctx, '帮尾巴出餐', 0, 1, 34, INK, { max: 170 });
-      line(ctx, [[106 + wave(t, 5) * 3, -11], [117 + wave(t, 5) * 3, 0], [106 + wave(t, 5) * 3, 11]], '#d9705f', 6);
+    at(ctx, 0, r.y + r.h / 2, 1, 1, 0, () => {
+      box(ctx, -r.w / 2, -36, r.w, 72, 36, '#fff6e2', INK, 5);
+      paw(ctx, -114, 0, 18, '#ff6a4a');
+      text(ctx, '帮尾巴出餐', 0, 1, 36, INK, { max: 184 });
+      const x = 112 + wave(t, 7) * 4;
+      line(ctx, [[x, -12], [x + 12, 0], [x, 12]], '#d9502f', 7);
     });
   }
 
@@ -51,18 +60,17 @@ export function createScene(app) {
       press = null;
       entering = false;
       if (session.feedDay) return;
-      const emit = (type, data) => shop.emit(type, data);
-      session.feedDay = createDay({ emit, casual: true, first: { kind: 'cat', order: createOrder('latte') } });
+      session.feedDay = createDay({ emit: (type, data) => shop.emit(type, data), casual: true });
       // 首屏顾客已经站好，不等入场动画。
       session.feedDay.customers.forEach((c) => { c.state = 'wait'; });
       shop.open(session.feedDay);
-      shop.say('帮我做一杯吧～', 3);
+      shop.say('忙疯了，快帮我！', 3);
     },
     unmount() { press = null; },
-    tick(dt) { t += dt; shop.tick(dt); },
+    tick(dt) { t += dt; pushed = Math.max(0, pushed - dt * 7); shop.tick(dt); },
     draw(ctx) {
-      shop.drawWorld(ctx);
-      shop.drawWork(ctx);
+      shop.draw(ctx);
+      drawMain(ctx);
       drawEntry(ctx);
       shop.drawFx(ctx);
     },
@@ -77,8 +85,8 @@ export function createScene(app) {
       const quick = event.timeStamp - press.at < TAP_TIME;
       press = null;
       if (type !== 'pointerup' || moved || !quick || !app.canTap(event)) return;
-      if (inEntry(p)) enter();
-      else shop.tap(p);
+      if (inside(p, entry())) enter();
+      else if (inside(p, main())) { pushed = 1; shop.step(); } else shop.tap(p);
     },
   };
 }

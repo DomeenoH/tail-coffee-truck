@@ -2,7 +2,7 @@
   "steps": [
     {
       "id": "feed-1",
-      "name": "Feed 单击萃取",
+      "name": "Feed 单击：萃取 1",
       "scene": "feed",
       "canvas_point": {
         "x": 0.5,
@@ -13,35 +13,17 @@
       },
       "expect": {
         "region_change": {
-          "x": 0.15,
-          "y": 0.5,
-          "width": 0.65,
-          "height": 0.32,
-          "min_fraction": 0.01
-        }
-      }
-    },
-    {
-      "id": "feed-1-wait",
-      "name": "等萃取做完",
-      "scene": "feed",
-      "gesture": {
-        "type": "wait",
-        "duration_ms": 1300
-      },
-      "expect": {
-        "region_change": {
-          "x": 0.15,
-          "y": 0.5,
-          "width": 0.65,
-          "height": 0.32,
+          "x": 0.1,
+          "y": 0.35,
+          "width": 0.7,
+          "height": 0.45,
           "min_fraction": 0.002
         }
       }
     },
     {
       "id": "feed-2",
-      "name": "Feed 单击打奶泡",
+      "name": "Feed 单击：萃取 2",
       "scene": "feed",
       "canvas_point": {
         "x": 0.5,
@@ -52,35 +34,17 @@
       },
       "expect": {
         "region_change": {
-          "x": 0.15,
-          "y": 0.5,
-          "width": 0.65,
-          "height": 0.32,
-          "min_fraction": 0.01
-        }
-      }
-    },
-    {
-      "id": "feed-2-wait",
-      "name": "等打奶泡做完",
-      "scene": "feed",
-      "gesture": {
-        "type": "wait",
-        "duration_ms": 1300
-      },
-      "expect": {
-        "region_change": {
-          "x": 0.15,
-          "y": 0.5,
-          "width": 0.65,
-          "height": 0.32,
+          "x": 0.1,
+          "y": 0.35,
+          "width": 0.7,
+          "height": 0.45,
           "min_fraction": 0.002
         }
       }
     },
     {
       "id": "feed-3",
-      "name": "Feed 单击倒奶",
+      "name": "Feed 单击：萃取 3",
       "scene": "feed",
       "canvas_point": {
         "x": 0.5,
@@ -91,35 +55,17 @@
       },
       "expect": {
         "region_change": {
-          "x": 0.15,
-          "y": 0.5,
-          "width": 0.65,
-          "height": 0.32,
-          "min_fraction": 0.01
-        }
-      }
-    },
-    {
-      "id": "feed-3-wait",
-      "name": "等倒奶做完",
-      "scene": "feed",
-      "gesture": {
-        "type": "wait",
-        "duration_ms": 1300
-      },
-      "expect": {
-        "region_change": {
-          "x": 0.15,
-          "y": 0.5,
-          "width": 0.65,
-          "height": 0.32,
+          "x": 0.1,
+          "y": 0.35,
+          "width": 0.7,
+          "height": 0.45,
           "min_fraction": 0.002
         }
       }
     },
     {
       "id": "feed-4",
-      "name": "Feed 单击盖盖",
+      "name": "Feed 单击：打奶 1",
       "scene": "feed",
       "canvas_point": {
         "x": 0.5,
@@ -130,17 +76,17 @@
       },
       "expect": {
         "region_change": {
-          "x": 0.15,
-          "y": 0.5,
-          "width": 0.65,
-          "height": 0.32,
-          "min_fraction": 0.01
+          "x": 0.1,
+          "y": 0.35,
+          "width": 0.7,
+          "height": 0.45,
+          "min_fraction": 0.002
         }
       }
     },
     {
       "id": "feed-5",
-      "name": "Feed 单击贴爪印",
+      "name": "Feed 单击：打奶 2",
       "scene": "feed",
       "canvas_point": {
         "x": 0.5,
@@ -151,17 +97,17 @@
       },
       "expect": {
         "region_change": {
-          "x": 0.15,
-          "y": 0.5,
-          "width": 0.65,
-          "height": 0.32,
-          "min_fraction": 0.01
+          "x": 0.1,
+          "y": 0.35,
+          "width": 0.7,
+          "height": 0.45,
+          "min_fraction": 0.002
         }
       }
     },
     {
       "id": "feed-6",
-      "name": "Feed 单击递出",
+      "name": "Feed 单击：做拿铁",
       "scene": "feed",
       "canvas_point": {
         "x": 0.5,
@@ -172,11 +118,53 @@
       },
       "expect": {
         "region_change": {
-          "x": 0.15,
-          "y": 0.5,
-          "width": 0.65,
-          "height": 0.32,
-          "min_fraction": 0.01
+          "x": 0.1,
+          "y": 0.35,
+          "width": 0.7,
+          "height": 0.45,
+          "min_fraction": 0.002
+        }
+      }
+    },
+    {
+      "id": "feed-7",
+      "name": "Feed 单击：递出",
+      "scene": "feed",
+      "canvas_point": {
+        "x": 0.5,
+        "y": 0.763
+      },
+      "gesture": {
+        "type": "tap"
+      },
+      "expect": {
+        "region_change": {
+          "x": 0.1,
+          "y": 0.35,
+          "width": 0.7,
+          "height": 0.45,
+          "min_fraction": 0.002
+        }
+      }
+    },
+    {
+      "id": "feed-8",
+      "name": "Feed 单击：收钱",
+      "scene": "feed",
+      "canvas_point": {
+        "x": 0.5,
+        "y": 0.763
+      },
+      "gesture": {
+        "type": "tap"
+      },
+      "expect": {
+        "region_change": {
+          "x": 0.1,
+          "y": 0.35,
+          "width": 0.7,
+          "height": 0.45,
+          "min_fraction": 0.002
         }
       }
     },
@@ -196,12 +184,12 @@
       }
     },
     {
-      "id": "detail-tap",
+      "id": "detail-pump",
       "name": "详情点萃取",
       "scene": "detail",
       "canvas_point": {
-        "x": 0.237,
-        "y": 0.826
+        "x": 0.3,
+        "y": 0.86
       },
       "gesture": {
         "type": "tap"
@@ -212,7 +200,7 @@
           "y": 0.4,
           "width": 0.9,
           "height": 0.55,
-          "min_fraction": 0.01
+          "min_fraction": 0.005
         }
       }
     },

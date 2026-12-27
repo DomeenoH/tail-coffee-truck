@@ -115,6 +115,17 @@ export function paw(ctx, x, y, s, fill) {
   }
 }
 
+export function medal(ctx, x, y, r, fill, stroke, width) {
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const a = -Math.PI / 2 + (i / 10) * TAU;
+    const k = i % 2 ? r * 0.52 : r;
+    ctx.lineTo(x + Math.cos(a) * k, y + Math.sin(a) * k);
+  }
+  ctx.closePath();
+  paint(ctx, fill, stroke, width);
+}
+
 export function star(ctx, x, y, r, fill, turn = 0) {
   ctx.beginPath();
   for (let i = 0; i < 8; i++) {

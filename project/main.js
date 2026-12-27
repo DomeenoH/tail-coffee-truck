@@ -1,6 +1,7 @@
 // 入口：画布、安全区、生命周期、首屏就绪、主循环。玩法在 scenes/ 和 src/。
 import { createScene as createFeed } from './scenes/feed.js';
-import { loadBest, saveBest } from './src/archive.js';
+import { loadAllArt, loadArt } from './src/art.js';
+import { loadSave, writeSave } from './src/archive.js';
 import { setFont } from './src/draw.js';
 import { hush, music, nudge } from './src/sound.js';
 import { backdrop, makeLayout } from './src/stage.js';
@@ -14,7 +15,7 @@ const back = backCanvas.getContext('2d');
 
 const EDGE = { feed: 0, detail: 44 };
 const app = {
-  saveBest,
+  writeSave,
   // 宿主控件和手势热区里的点按不归我们管。
   canTap(event) {
     const { clientX: x, clientY: y } = event;
@@ -59,9 +60,10 @@ function relayout() {
 }
 
 function draw() {
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  const [dx, dy] = scenes[current].shop.shake();
+  ctx.setTransform(1, 0, 0, 1, dx * layout.k, dy * layout.k);
   ctx.drawImage(backCanvas, 0, 0);
-  ctx.setTransform(layout.k, 0, 0, layout.k, layout.ox, layout.oy);
+  ctx.setTransform(layout.k, 0, 0, layout.k, layout.ox + dx * layout.k, layout.oy + dy * layout.k);
   scenes[current].draw(ctx);
 }
 
@@ -112,8 +114,9 @@ function report() {
   reported = true;
   ready();
   setTimeout(() => {
+    loadAllArt();
     loadDetail().catch(() => {});
-    loadBest();
+    loadSave();
   }, 0);
 }
 
@@ -162,10 +165,14 @@ dy.onLifecycleChange((state) => {
   }
   music(true);
   sync();
-  if (state.type === 'show') loadBest();
+  if (state.type === 'show') loadSave();
 });
 
 // 宿主会在后台预启动：即使还不可见，也先把首屏画好再上报。
 relayout();
 if (wanted === 'feed') mount('feed');
-report();
+// 尾巴的立绘画上去才算首屏画好。
+loadArt('calm').then(() => {
+  if (layout && mounted) draw();
+  report();
+});

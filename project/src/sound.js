@@ -1,25 +1,36 @@
-// 声音和震动。只播放包内 MP3；每个音效轮换两个播放器，连点不会互相掐断。
+// 声音和震动。只播放包内 MP3；每个音效轮换三个播放器，连点不会互相掐断。
 // 路径写成完整字面量，打包工具才认得出这些文件被用到。
 const SOUNDS = {
-  brew: ['assets/sfx/brew.mp3', 0.7],
-  froth: ['assets/sfx/froth.mp3', 0.75],
-  pour: ['assets/sfx/pour.mp3', 0.75],
-  lid: ['assets/sfx/lid.mp3', 0.9],
-  paw: ['assets/sfx/paw.mp3', 0.9],
+  coffee: ['assets/sfx/coffee.mp3', 0.6],
+  milk: ['assets/sfx/milk.mp3', 0.6],
+  unit: ['assets/sfx/unit.mp3', 0.7],
+  pour: ['assets/sfx/pour.mp3', 0.6],
+  ice: ['assets/sfx/ice.mp3', 0.7],
   serve: ['assets/sfx/serve.mp3', 0.7],
   coin: ['assets/sfx/coin.mp3', 0.85],
   yay: ['assets/sfx/yay.mp3', 0.6],
   tap: ['assets/sfx/tap.mp3', 0.6],
   wrong: ['assets/sfx/wrong.mp3', 0.6],
-  ring: ['assets/sfx/ring.mp3', 0.55],
+  ring: ['assets/sfx/ring.mp3', 0.45],
+  hurry: ['assets/sfx/hurry.mp3', 0.6],
+  fever: ['assets/sfx/fever.mp3', 0.8],
+  baked: ['assets/sfx/baked.mp3', 0.7],
+  burnt: ['assets/sfx/burnt.mp3', 0.6],
   crow: ['assets/sfx/crow.mp3', 0.6],
   poof: ['assets/sfx/poof.mp3', 0.7],
   sad: ['assets/sfx/sad.mp3', 0.6],
+  star: ['assets/sfx/star.mp3', 0.8],
+  buy: ['assets/sfx/buy.mp3', 0.8],
   done: ['assets/sfx/done.mp3', 0.8],
 };
+const TRACKS = { bgm: ['assets/sfx/bgm.mp3', 0.34], rush: ['assets/sfx/rush.mp3', 0.4] };
+const VOICES = 3;
+const BUZZ_GAP = 60;
 const players = {};
-let bgm = null;
+const tracks = {};
+let track = 'bgm';
 let wantBgm = false;
+let buzzed = 0;
 
 // 浏览器要求先有手势、宿主静音或来电都可能让播放失败，不影响游戏，下次点按会再试。
 function start(audio) {
@@ -35,7 +46,7 @@ function make([src, volume]) {
 
 export function play(name) {
   const pool = players[name] || (players[name] = { list: [], next: 0 });
-  if (pool.list.length < 2) pool.list.push(make(SOUNDS[name]));
+  if (pool.list.length < VOICES) pool.list.push(make(SOUNDS[name]));
   const audio = pool.list[pool.next % pool.list.length];
   pool.next += 1;
   audio.currentTime = 0;
@@ -44,24 +55,35 @@ export function play(name) {
 
 export function music(on) {
   wantBgm = on;
-  if (!bgm) {
-    if (!on) return;
-    bgm = make(['assets/sfx/bgm.mp3', 0.32]);
-    bgm.loop = true;
+  for (const [name, audio] of Object.entries(tracks)) if (!on || name !== track) audio.pause();
+  if (!on) return;
+  if (!tracks[track]) {
+    tracks[track] = make(TRACKS[track]);
+    tracks[track].loop = true;
   }
-  if (on) start(bgm);
-  else bgm.pause();
+  if (tracks[track].paused) start(tracks[track]);
+}
+
+// 高峰和爆单换成更快的那条。
+export function tempo(name) {
+  if (track === name) return;
+  track = name;
+  if (wantBgm) music(true);
 }
 
 // 点按时补一次：背景音乐若还没真正响起来，就再试。
 export function nudge() {
-  if (wantBgm && bgm && bgm.paused) start(bgm);
+  if (wantBgm) music(true);
 }
 
 export function hush() {
   Object.values(players).forEach((pool) => pool.list.forEach((audio) => audio.pause()));
 }
 
+// 狂点时震动别排队，太密的直接丢掉。
 export function buzz() {
-  if (typeof dy.vibrateShort === 'function') dy.vibrateShort({});
+  const now = performance.now();
+  if (now - buzzed < BUZZ_GAP || typeof dy.vibrateShort !== 'function') return;
+  buzzed = now;
+  dy.vibrateShort({});
 }
