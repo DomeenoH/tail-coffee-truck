@@ -1,0 +1,91 @@
+{
+  "schema": 1,
+  "id": "weiba",
+  "creator": {
+    "name": "Domino · 尾巴咖啡车",
+    "url": "https://cafe.weibazhen.com"
+  },
+  "order": 11,
+  "accent": "#C4683A",
+  "assetBase": ".",
+  "rig": "rig.json",
+  "avatar": {
+    "candidates": [
+      "avatar.png",
+      "parts/face_base.png"
+    ],
+    "badgeStyle": "portrait"
+  },
+  "render": {
+    "bangsShadow": {
+      "alpha": 0.16,
+      "offsetY": 8
+    }
+  },
+  "props": [
+    {
+      "id": "prop_coffee_cup",
+      "icon": "🧋",
+      "attach": "hand_R",
+      "label": {
+        "zh-CN": "冰拿铁",
+        "zh-TW": "冰拿鐵",
+        "en": "Iced Latte",
+        "ja": "アイスラテ",
+        "ko": "아이스 라떼"
+      },
+      "keywords": "咖啡 冰拿铁 外带杯 爪印 iced latte coffee cup"
+    },
+    {
+      "id": "prop_cafe_latte_mug",
+      "icon": "☕",
+      "attach": "hand_L",
+      "label": {
+        "zh-CN": "热拿铁",
+        "zh-TW": "熱拿鐵",
+        "en": "Hot Latte",
+        "ja": "ホットラテ",
+        "ko": "핫 라떼"
+      },
+      "keywords": "热拿铁 马克杯 拉花 hot latte mug coffee"
+    }
+  ],
+  "license": "All Rights Reserved",
+  "i18n": {
+    "zh-CN": {
+      "name": "尾巴店长",
+      "studioTitle": "尾巴小狗店长 Studio",
+      "tagline": "2K 原生透明 · 48 层九轴满配咖啡师小狗",
+      "featureHint": "3D 曲面转头 + 头部九轴、去重四层毛发、果冻双高光与暖金星星眼、手部咖啡道具联动",
+      "keywords": "尾巴 小狗 店长 咖啡师 weiba puppy barista coffee"
+    },
+    "zh-TW": {
+      "name": "尾巴店長",
+      "studioTitle": "尾巴小狗店長 Studio",
+      "tagline": "2K 原生透明 · 48 層九軸滿配咖啡師小狗",
+      "featureHint": "3D 曲面轉頭 + 頭部九軸、去重四層毛髮、果凍雙高光與暖金星星眼、手部咖啡道具聯動",
+      "keywords": "尾巴 小狗 店長 咖啡師 weiba puppy barista coffee"
+    },
+    "en": {
+      "name": "Weiba",
+      "studioTitle": "Weiba Barista Studio",
+      "tagline": "2K Native-Alpha 48-part 9-Axis Puppy Barista Rig",
+      "featureHint": "3D faceTurn + 9-axis head, deduped hair layers, jelly highlights & starry eyes, hand-linked latte props",
+      "keywords": "weiba puppy dog barista cafe coffee latte"
+    },
+    "ja": {
+      "name": "ウェイバ店長",
+      "studioTitle": "ウェイバ店長 Studio",
+      "tagline": "2K 透過PNG · 48パーツ 9軸対応バリスタ子犬モデル",
+      "featureHint": "3Dフェイスターン＋9軸ヘッド、髪レイヤー最適化、星目＆手連動ラテ小物",
+      "keywords": "ウェイバ 子犬 バリスタ weiba puppy latte"
+    },
+    "ko": {
+      "name": "웨이바 점장",
+      "studioTitle": "웨이바 점장 Studio",
+      "tagline": "2K 네이티브 투명 48파츠 9축 바리스타 강아지 모델",
+      "featureHint": "3D 페이스턴 + 9축 헤드, 머리카락 중복 제거, 별눈 & 손 연동 라떼 소품",
+      "keywords": "웨이바 강아지 바리스타 weiba puppy latte"
+    }
+  }
+}
