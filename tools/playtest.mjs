@@ -23,8 +23,14 @@ let failed = 0;
 const check = (name, ok, extra = '') => { if (!ok) failed += 1; console.log(ok ? '✔' : '✖', name, extra); };
 const rect = (left, top, right, bottom) => ({ left, top, right, bottom });
 
-// 避让区按公开图示里原生控件的位置估的，不是真机数值。
-function areas(w, h) {
+// 390x761 Feed / 390x844 详情用官方模拟器 1.3.1 给的数值，其余尺寸是估的，都不是真机数值。
+function areas(w, h, official) {
+  if (official) {
+    return {
+      feed: { safeArea: rect(12, 116, 378, 668), avoidAreas: [rect(329, 356, 390, 658)] },
+      detail: { safeArea: rect(20, 108, 370, 814), avoidAreas: [] },
+    };
+  }
   return {
     feed: { safeArea: rect(0, 88, w, h - 60), avoidAreas: [rect(w - 64, h * 0.42, w, h * 0.86), rect(0, h * 0.83, w * 0.8, h - 60)] },
     detail: { safeArea: rect(16, 92, w - 16, h - 34), avoidAreas: [rect(w - 60, h - 90, w, h - 34)] },
@@ -74,7 +80,7 @@ function host({ areas: zones, start, noArea }) {
 
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || '/usr/bin/chromium', args: ['--no-sandbox', '--autoplay-policy=no-user-gesture-required'] });
 
-async function open({ w, h, dpr = 2, start = 'feed', noArea = false }) {
+async function open({ w, h, dpr = 2, start = 'feed', noArea = false, official = false }) {
   const context = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: dpr, hasTouch: true, isMobile: true });
   const page = await context.newPage();
   const errors = [];
@@ -83,7 +89,7 @@ async function open({ w, h, dpr = 2, start = 'feed', noArea = false }) {
   page.on('console', (m) => { if (m.type() === 'error' && !m.text().includes('favicon')) errors.push(m.text()); });
   page.on('request', (r) => { if (!r.url().startsWith(URL_BASE)) outside.push(r.url()); });
   await page.route('**/favicon.ico', (r) => r.fulfill({ status: 204 }));
-  await page.addInitScript(host, { areas: areas(w, h), start, noArea });
+  await page.addInitScript(host, { areas: areas(w, h, official), start, noArea });
   await page.goto(URL_BASE);
   await page.waitForFunction(() => window.HOST.readyAt > 0);
   await page.evaluate(async () => {
@@ -289,6 +295,12 @@ for (const size of [{ w: 360, h: 640, dpr: 3 }, { w: 430, h: 932, dpr: 3 }, { w:
   check(`${label} 详情冷启动`, d.errors.length === 0, d.errors[0] || '');
   await d.context.close();
 }
+
+const sim = await open({ w: 390, h: 761, official: true });
+await checkZones(sim, 'feed', '官方模拟器 390x761');
+await sim.page.setViewportSize({ width: 390, height: 844 });
+await checkZones(sim, 'detail', '官方模拟器 390x844');
+await sim.context.close();
 
 // 首屏出来后断网：详情和声音都在包里，不能白屏
 const off = await open({ w: 390, h: 844 });

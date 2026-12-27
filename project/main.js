@@ -44,7 +44,8 @@ function relayout() {
   const height = window.innerHeight;
   if (!(width > 0 && height > 0)) return;
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  const key = JSON.stringify([width, height, dpr, current, snapshot]);
+  const rects = snapshot ? [snapshot.safeArea, ...snapshot.avoidAreas] : [];
+  const key = [width, height, dpr, current, ...rects.flatMap((r) => [r.left, r.top, r.right, r.bottom])].join();
   if (key === layoutKey) return;
   layoutKey = key;
   for (const c of [canvas, backCanvas]) {

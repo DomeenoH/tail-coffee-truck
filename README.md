@@ -29,14 +29,15 @@
 
 ## 现在到哪一步了
 
-已验证（本机 Chromium + 模拟宿主，`npm run playtest`）：Feed 做完一单、
+官方 CLI 1.3.1 已通过：`check` errors 为空，`pack` 出 ZIP（约 512 KB），
+无头模拟器自检（1 倍和 2 倍像素比）做完 Feed 一单、进详情、返回再进，
+详情冷启动也正常。
+
+自测脚本已通过（本机 Chromium + 模拟宿主，`npm run playtest`）：Feed 做完一单、
 详情一整天到结算再重开、切后台、断网、三种机型的安全区、每步都有声音。
 
 还没验证，投稿前必须补：
 
-- [ ] 官方 `check` errors 为空、`pack` 出 ZIP。CLI 1.3.1 要先登录
-      抖音授权才能运行，需要账号主人操作。
-- [ ] 官方模拟器 `preview` 看 Feed 和详情。
 - [ ] 真机（抖音 41.6.0 以上）扫码：帧率、声音、振动、安全区、切后台。
 
 ## 发布流程
@@ -50,6 +51,16 @@ douyin-interact-bridge-cli pack project --out tail-coffee-truck.zip
 douyin-interact-bridge-cli preview project
 douyin-interact-bridge-cli preview project --scene detail
 ```
+
+官方无头自检（用例在 `tools/selftest-actions.json`）：
+
+```sh
+douyin-interact-bridge-cli preview tail-coffee-truck.zip --json --no-open \
+  --port 0 --selftest-browser auto --actions tools/selftest-actions.json
+```
+
+`check` 剩 3 条警告，都不挡打包：振动在模拟器里是空实现；
+两条是画布对象跨函数传递，静态分析跟不到。
 
 每个作品只能投稿一次，真机验完再投。
 
@@ -94,7 +105,7 @@ tests/              规则单测
 
 ## 路线图
 
-- [ ] 第一单：玩法已完成，等官方 check / pack 和真机验收
+- [ ] 第一单：玩法和官方 check / pack 已完成，等真机验收
 - [ ] 更多事件：流浪猫讨骨头、熟客隐藏菜单（太阳雨已做）
 - [ ] 升级：双头萃取机、自动打奶泡、帮手、更大的车
 - [ ] 多地点：桥下酒馆、公园、兽聚

@@ -94,7 +94,6 @@ function truck(ctx, g) {
   line(ctx, [[-half + 3, g.sill + 60], [half - 3, g.sill + 60]], INK, 5);
   // 招牌
   box(ctx, -128, top - 34, 256, 58, 20, '#5fa796', INK, 6);
-  text(ctx, '尾巴咖啡车', 14, top - 5, 36, '#fff6e0');
   paw(ctx, -98, top - 5, 15, '#ffd98a');
   // 窗洞和屋里
   const ww = g.w - 36;
@@ -172,6 +171,8 @@ export function backdrop(ctx, g) {
 }
 
 export function lights(ctx, g, t) {
+  // 店名每帧画：背景只画一次，那时包内字体可能还没生效。
+  text(ctx, '尾巴咖啡车', 14, g.awning - 39, 36, '#fff6e0');
   const half = g.w / 2 + 40;
   const y = g.awning - 34;
   for (const side of [-1, 1]) {
