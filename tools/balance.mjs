@@ -1,10 +1,9 @@
-// 数值试跑：不同手速的机器人连着开 12 天，看收入、星级、走人和升级节奏。
-// 用法：node tools/balance.mjs [局数]
+// 数值试跑：不同手速的机器人各打很多轮，看每局过关率、时长和通关率。
+// 用法：node tools/balance.mjs [轮数]
 import { createDay } from '../project/src/day.js';
-import { MENU, UPGRADES, sameItem } from '../project/src/rules.js';
+import { MENU, ROUNDS, STATIONS, drawOffer } from '../project/src/rules.js';
 
-const RUNS = Number(process.argv[2]) || 40;
-const ORDER = ['brewer', 'frother', 'shade', 'beans', 'brewer', 'tray', 'oven', 'frother', 'beans', 'shade', 'helper', 'brewer', 'twin', 'beans', 'tray', 'oven', 'frother', 'shade'];
+const RUNS = Number(process.argv[2]) || 300;
 
 export function random(seed) {
   let a = seed;
@@ -16,37 +15,30 @@ export function random(seed) {
   };
 }
 
-// 每次只点一下，按「救急」顺序挑。
+// 每次只点一下。备料时按预告大致估比例，出餐时先递、再做、最后补料。
 export function act(day) {
-  if (day.crow && !day.crow.hit && day.crow.t > 0.5) return day.shoo();
+  if (day.phase === 'prep') {
+    const { need } = day.forecast;
+    const fill = (s) => day.stock[s] / Math.max(1, need[s]);
+    const last = STATIONS.find((s) => day.prog[s] > 0);
+    return day.pump(last || (fill('coffee') <= fill('milk') ? 'coffee' : 'milk'));
+  }
   const at = day.tray.findIndex((cup) => cup && day.wants(cup));
   if (at >= 0) return day.serve(at);
-  if (day.piles.length) return day.collect(day.piles[0].id);
-  if (day.oven.state === 'burnt' || (day.oven.state === 'ready' && day.tray.includes(null))) return day.bake();
-  const need = day.waiting().sort((a, b) => a.patience - b.patience).flatMap((c) => c.items.filter((item) => !item.done));
-  const cups = day.tray.filter(Boolean);
-  const missing = need.filter((item) => {
-    const i = cups.findIndex((cup) => sameItem(cup, item));
-    if (i >= 0) cups.splice(i, 1);
-    return i < 0;
-  });
-  if (missing.some((item) => item.kind === 'cookie') && day.oven.state === 'idle') return day.bake();
-  const drink = missing.find((item) => item.kind !== 'cookie');
-  if (drink) {
-    if (drink.ice && day.tray.some((cup) => cup && cup.kind === drink.kind && !cup.ice)) return day.ice();
-    const lack = ['coffee', 'milk'].find((s) => day.stock[s] < MENU[drink.kind][s]);
-    if (lack) return day.pump(lack);
-    if (day.tray.includes(null)) return day.make(drink.kind);
-  }
-  const station = day.stock.coffee <= day.stock.milk ? 'coffee' : 'milk';
-  return day.stock[station] < day.stats.stock ? day.pump(station) : false;
+  const cups = day.tray.filter(Boolean).map((cup) => cup.kind);
+  const missing = day.waiting().sort((a, b) => a.patience - b.patience)
+    .flatMap((c) => c.items.filter((item) => !item.done).map((item) => item.kind))
+    .filter((kind) => { const i = cups.indexOf(kind); if (i >= 0) cups.splice(i, 1); return i < 0; });
+  if (!missing.length) return day.pump(day.stock.coffee <= day.stock.milk ? 'coffee' : 'milk');
+  const lack = STATIONS.find((s) => day.stock[s] < MENU[missing[0]][s]);
+  return lack ? day.pump(lack) : day.make(missing[0]);
 }
 
 // 真人连点同一个东西很快，换目标要先看、先找：hand = [每秒连点次数, 换目标的秒数]。
-export function playDay(n, up, [tps, think], rand) {
+export function playDay(options, [tps, think], rand) {
   let urgent = 0;
-  const day = createDay({ rand, n, up, emit: (type) => { if (type === 'hurry') urgent += 1; } });
-  let wait = 1;
+  const day = createDay({ ...options, rand, emit: (type) => { if (type === 'hurry') urgent += 1; } });
+  let wait = 0.5;
   let last = '';
   while (!day.over) {
     day.tick(1 / 60);
@@ -63,31 +55,35 @@ export function playDay(n, up, [tps, think], rand) {
 }
 
 if (process.argv[1].endsWith('balance.mjs')) {
-  for (const [label, hand] of [['慢手', [4, 0.6]], ['普通', [5.5, 0.42]], ['狂点', [7.5, 0.3]]]) {
-    const rows = Array.from({ length: 12 }, () => ({ 收入: 0, 星: 0, 单数: 0, 告急: 0, 走人: 0, 爆单: 0, 点击: 0, 升级数: 0 }));
+  for (const [label, hand] of [['慢手', [4, 0.6]], ['普通', [5.5, 0.42]], ['狂搓', [7.5, 0.3]]]) {
+    const rows = Array.from({ length: ROUNDS }, () => ({ 打到: 0, 过关: 0, 秒: 0, 备料: 0, 需要: 0, 告急: 0, 气跑: 0, 收入: 0 }));
     for (let run = 0; run < RUNS; run++) {
       const rand = random(run * 97 + 5);
-      const up = {};
-      const todo = [...ORDER];
-      let coins = 0;
-      rows.forEach((row, i) => {
-        const day = playDay(i + 1, up, hand, rand);
-        coins += day.income;
-        const add = { 收入: day.income, 星: day.stars(), 单数: day.orders, 告急: day.urgent, 走人: day.lost, 爆单: day.fevers, 点击: day.taps };
-        for (const key of Object.keys(add)) row[key] += add[key] / RUNS;
-        for (;;) {
-          const k = todo.findIndex((key) => (UPGRADES[key].from || 1) <= i + 2);
-          if (k < 0) break;
-          const cost = UPGRADES[todo[k]].costs[up[todo[k]] || 0];
-          if (cost > coins) break;
-          coins -= cost;
-          up[todo[k]] = (up[todo[k]] || 0) + 1;
-          todo.splice(k, 1);
-        }
-        row.升级数 += Object.values(up).reduce((a, b) => a + b, 0) / RUNS;
-      });
+      const cards = [];
+      let stock = {};
+      for (let n = 1; n <= ROUNDS; n++) {
+        const row = rows[n - 1];
+        let ready = 0;
+        const day = playDay({ n, cards, stock }, hand, rand);
+        ready = day.forecast.need.coffee + day.forecast.need.milk;
+        row.打到 += 1;
+        row.过关 += day.passed() ? 1 : 0;
+        row.秒 += day.t;
+        row.备料 += day.made;
+        row.需要 += ready;
+        row.告急 += day.urgent;
+        row.气跑 += day.lost;
+        row.收入 += day.income;
+        if (!day.passed()) break;
+        stock = day.stats.keep ? { ...day.stock } : {};
+        cards.push(drawOffer(rand, cards)[0]);
+      }
     }
-    console.log(label);
-    console.table(rows.map((row) => Object.fromEntries(Object.entries(row).map(([k, v]) => [k, Number(v.toFixed(1))]))));
+    console.log(label, `通关 ${((rows[ROUNDS - 1].过关 / RUNS) * 100).toFixed(0)}%`);
+    console.table(rows.map((row) => Object.fromEntries(Object.entries(row).map(([key, v]) => {
+      if (key === '打到') return ['打到%', Math.round((v / RUNS) * 100)];
+      const mean = v / Math.max(1, row.打到);
+      return key === '过关' ? ['过关%', Math.round(mean * 100)] : [key, Number(mean.toFixed(1))];
+    }))));
   }
 }

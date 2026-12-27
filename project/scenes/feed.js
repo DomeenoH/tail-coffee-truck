@@ -7,7 +7,6 @@ import { createShop, inside } from '../src/shop.js';
 
 const TAP_SLOP = 14;
 const TAP_TIME = 600;
-const LABEL = { collect: '收钱！', serve: '递出去！', bake: '烤饼干' };
 const STATION = { coffee: '点一下萃取', milk: '点一下打奶' };
 
 export function createScene(app) {
@@ -34,7 +33,7 @@ export function createScene(app) {
   function drawMain(ctx) {
     const r = main();
     const h = shop.day.hint();
-    const label = !h ? '下一位！' : h.act === 'pump' ? STATION[h.station] : h.act === 'make' ? `做${MENU[h.kind].name}！` : LABEL[h.act];
+    const label = !h ? '下一位！' : h.act === 'pump' ? STATION[h.station] : h.act === 'make' ? `做${MENU[h.kind].name}！` : '递出去！';
     const s = 1 + wave(t, 8) * 0.02;
     at(ctx, 0, r.y + r.h / 2, s, s, 0, () => {
       box(ctx, -r.w / 2, -r.h / 2 + 9, r.w, r.h - 9, 36, '#a93c31', INK, 6);

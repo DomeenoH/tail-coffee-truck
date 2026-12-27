@@ -1,19 +1,17 @@
 # 尾巴咖啡车
 
-抖音小站里的狂点出餐游戏。客人越排越长，你越点越快。
+抖音小站里的狂搓出餐游戏。先搓料，再开门，过关挑强化，一轮六局。
 
-![Feed、忙起来、爆单、收摊](docs/preview.jpg)
+![备料、出餐、大胃王、选强化](docs/preview.jpg)
 
 ## 怎么玩
 
-1. 狂点咖啡机和奶泡机，攒出原料。
-2. 点饮品键做一杯，要冰的再点「加冰」。
-3. 点出餐台上的杯子，递给最急的客人。
-4. 点金币收钱，别让乌鸦偷走。
-5. 热度点满进「爆单」，一下顶两下。
-6. 收摊看星星，买设备，再开一天。
+1. 备料：看预告，连点或来回搓两台机器，12 秒内攒料。
+2. 出餐：点饮品做一杯，点杯子递给最急的客人。
+3. 结算：过关挑一张强化卡，直接开下一局。
 
-Feed 里跟着大按钮一下一下点，就能做完一杯。狂点在详情页。
+一局最多气跑 2 位，超了就从第 1 局重来。第 6 局有大胃王。
+Feed 里跟着大按钮一下一下点，就能做完一杯。
 
 ## 目录
 
@@ -22,11 +20,11 @@ project/            小站工程，打包的就是它
   main.js           画布、安全区、生命周期、首屏就绪
   scenes/           Feed 和详情
   src/rules.js      所有玩法数字，调手感改这里
-  src/day.js        一天的模拟，不碰画面
+  src/day.js        一局三段的模拟，不碰画面
   src/shop.js       把发生的事变成画面、声音和震动
   src/bench.js      台面和点按区域
-  src/panels.js     结算和买设备
-  src/session.js    进度；archive.js 存云档
+  src/panels.js     预告板、选卡、打烊和通关
+  src/session.js    一轮的进度；archive.js 存云档
 assets/art/         官方原图，不进包
 tools/              生成立绘、字体、音频，数值试跑，自测
 tests/              规则单测
@@ -36,7 +34,7 @@ tests/              规则单测
 
 ```sh
 npm test                                  # 规则单测
-node tools/balance.mjs                    # 三种手速各跑 12 天
+node tools/balance.mjs                    # 三种手速各打很多轮
 npm i --no-save playwright-core && npm run playtest
 python3 tools/build_art.py                # 换了立绘
 python3 tools/build_font.py <字体.ttf>    # 改了文案，不跑会缺字

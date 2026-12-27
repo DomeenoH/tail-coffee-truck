@@ -1,123 +1,139 @@
-// 详情：一天 95 秒狂点，收摊结算，买设备，再开下一天。
+// 详情：一局三段，备料 → 出餐 → 结算选卡，连打六局。
 import { sprite } from '../src/art.js';
 import { createDay } from '../src/day.js';
 import { INK, at, backOut, clamp, lerp, text, wave } from '../src/draw.js';
-import { cardRects, drawNext, drawResult, drawUpgrades, nextRect } from '../src/panels.js';
-import { UPGRADES } from '../src/rules.js';
-import { buy, session, settle, takeFeedCoins } from '../src/session.js';
+import { cardRects, drawEnd, drawPick, nextRect } from '../src/panels.js';
+import { pickCard, session, settle, takeFeedGift } from '../src/session.js';
 import { createShop, inside } from '../src/shop.js';
 import { buzz, play } from '../src/sound.js';
 
 const OPENING = 1.5;
-const RESULT_LOCK = 1.9;
+// 结算刚弹出时手还在狂点，先锁一会儿，免得误选。
+const LOCK = 1.2;
+const PICK = 0.35;
+// 来回搓：手指每划过这么远算一下，且有最快频率，不比连点占便宜。
+const RUB = { far: 55, gap: 0.11 };
 
 export function createScene(app) {
   const shop = createShop('detail');
-  const flash = {};
+  const rubs = new Map();
   let phase = 'play';
+  let report = null;
+  let picked = null;
   let age = 0;
   let t = 0;
-  let stars = 0;
   let pressed = 0;
-  let stamped = 0;
   let loads = 0;
 
   function newDay() {
-    const { save } = session;
-    const day = createDay({ n: save.day, up: { ...save.up }, emit });
+    const { run } = session.save;
+    const day = createDay({ n: run.round, cards: run.cards, stock: run.stock, emit });
     session.detailDay = day;
-    phase = 'play';
-    age = 0;
     loads = session.loads;
-    shop.open(day, save.day === 1);
+    phase = run.offer ? 'pick' : 'play';
+    picked = null;
+    age = 0;
+    rubs.clear();
+    shop.open(day);
   }
 
   function emit(type, data) {
     shop.emit(type, data);
     if (type !== 'over') return;
-    stars = settle(session.detailDay);
+    report = settle(session.detailDay);
     app.writeSave();
-    phase = 'result';
+    phase = report.kind === 'next' ? 'pick' : 'end';
     age = 0;
+    rubs.clear();
     shop.fx.clear();
-    stamped = 0;
+    play(report.kind === 'lose' ? 'sad' : 'done');
+    if (report.kind === 'win') shop.fx.confetti(shop.layout);
   }
 
   function drawOpening(ctx) {
-    const k = age / OPENING;
+    const { day, layout: g } = shop;
+    const k = day.started ? 1 : age / OPENING;
     const s = backOut(clamp(k * 4)) * (1 - clamp((k - 0.82) * 6));
     if (s <= 0) return;
-    const { day, layout: g } = shop;
     // 小车开过去，尾巴在后面追
     const x = lerp(g.right + 200, g.left - 420, clamp(k * 1.1));
-    sprite(ctx, 'truck', x, 800 - Math.abs(wave(t, 24)) * 6, 210);
-    sprite(ctx, 'walk', x + 290, 800 - Math.abs(wave(t, 16)) * 18, 170, { rot: wave(t, 16) * 0.08 });
-    at(ctx, 0, 480, s, s, -0.04, () => {
-      text(ctx, `第 ${day.n} 天`, 0, -48, 92, '#ffe37a', { outline: INK, width: 18 });
+    sprite(ctx, 'truck', x, g.front - 6 - Math.abs(wave(t, 24)) * 6, 170);
+    sprite(ctx, 'walk', x + 240, g.front - 6 - Math.abs(wave(t, 16)) * 18, 140, { rot: wave(t, 16) * 0.08 });
+    at(ctx, 0, 500, s, s, -0.04, () => {
+      text(ctx, `第 ${day.n} 局`, 0, -48, 92, '#ffe37a', { outline: INK, width: 18 });
       text(ctx, day.plan.news, 0, 40, 48, '#fffdf6', { outline: '#c9301f', width: 14, max: 500 });
     });
+  }
+
+  function choose(p) {
+    if (picked || age < LOCK) return;
+    const card = cardRects(session.save.run.offer).find((r) => inside(p, r));
+    if (!card) return;
+    picked = card.key;
+    age = LOCK;
+    play('buy');
+    buzz();
+    shop.fx.sparks(0, card.y + card.h / 2, '#ffe37a', 14);
   }
 
   return {
     shop,
     get phase() { return phase; },
     mount() {
-      takeFeedCoins();
-      if (!session.detailDay) newDay();
+      const day = session.detailDay;
+      if (day && day.started) return;
+      const gift = takeFeedGift();
+      if (!day || gift) newDay();
+      if (gift) shop.say('你带来 2 份料！', 3);
     },
-    unmount() {},
+    unmount() { rubs.clear(); },
     tick(dt) {
       t += dt;
       age += dt;
       pressed = Math.max(0, pressed - dt * 6);
-      for (const key of Object.keys(flash)) flash[key] = Math.max(0, flash[key] - dt * 4);
-      // 云档晚到、这一天还没动手，就按存档里的那天重新开。
-      if (phase === 'play' && loads !== session.loads && shop.day.taps === 0) newDay();
-      if (phase === 'result' && stamped < stars && age > 0.85 + stamped * 0.35) {
-        stamped += 1;
-        play('star');
-        buzz();
-        if (stamped === 3) shop.fx.confetti(shop.layout);
+      // 云档晚到、这一局还没动手，就按存档重新开。
+      if (phase === 'play' && loads !== session.loads && !shop.day.started) newDay();
+      if (picked && age > LOCK + PICK) {
+        pickCard(picked);
+        app.writeSave();
+        newDay();
       }
       shop.tick(dt);
     },
     draw(ctx) {
-      const g = shop.layout;
+      const { layout: g, day } = shop;
+      const { run, best } = session.save;
       shop.draw(ctx);
       if (phase === 'play') drawOpening(ctx);
-      if (phase === 'result') {
-        drawResult(ctx, g, shop.day, stars, age, t);
-        if (age > RESULT_LOCK) drawNext(ctx, '去买设备', t, pressed);
-      }
-      if (phase === 'upgrade') {
-        drawUpgrades(ctx, g, t, flash);
-        drawNext(ctx, `开第 ${session.save.day} 天！`, t, pressed);
-      }
+      if (phase === 'pick') drawPick(ctx, g, { day, run, age, t, picked });
+      if (phase === 'end') drawEnd(ctx, g, { day, report, best, age, t, pressed, ready: age > LOCK });
       shop.drawFx(ctx);
     },
     pointer(type, p, event) {
-      if (type !== 'pointerdown' || !app.canTap(event)) return;
-      if (phase === 'play') { shop.tap(p); return; }
-      if (inside(p, nextRect)) {
-        if (phase === 'result' && age < RESULT_LOCK) return;
-        play('tap');
-        pressed = 1;
-        if (phase === 'upgrade') { newDay(); return; }
-        phase = 'upgrade';
-        age = 0;
-        shop.fx.clear();
+      const id = event.pointerId;
+      if (type === 'pointermove') {
+        const rub = rubs.get(id);
+        if (!rub) return;
+        rub.far += Math.hypot(p.x - rub.x, p.y - rub.y);
+        rub.x = p.x;
+        rub.y = p.y;
+        if (rub.far < RUB.far || t - rub.at < RUB.gap) return;
+        rub.far = 0;
+        rub.at = t;
+        shop.rub(p);
         return;
       }
-      if (phase !== 'upgrade') return;
-      const card = cardRects().find((r) => inside(p, r));
-      if (!card) return;
-      const locked = (UPGRADES[card.key].from || 1) > session.save.day;
-      if (locked || !buy(card.key)) { play('wrong'); return; }
-      play('buy');
-      buzz();
-      flash[card.key] = 1;
-      shop.fx.sparks(card.x + card.w / 2, card.y + card.h / 2, '#ffe37a', 14);
-      app.writeSave();
+      if (type !== 'pointerdown') { rubs.delete(id); return; }
+      if (!app.canTap(event)) return;
+      if (phase === 'play') {
+        if (shop.onMachine(p)) rubs.set(id, { x: p.x, y: p.y, far: 0, at: t });
+        shop.tap(p);
+      } else if (phase === 'pick') choose(p);
+      else if (age > LOCK && inside(p, nextRect)) {
+        play('tap');
+        pressed = 1;
+        newDay();
+      }
     },
   };
 }

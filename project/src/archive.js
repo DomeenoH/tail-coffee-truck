@@ -1,24 +1,26 @@
 // 进度存抖音云档。读档成功之后才写，失败时照常玩，回到前台再试。
-import { UPGRADES } from './rules.js';
+import { CARDS, ROUNDS } from './rules.js';
 import { session } from './session.js';
 
 const GAP = 3000;
 let loaded = false;
 let loading = false;
 let timer = null;
-let saved = '';
 
 const whole = (v) => Number.isSafeInteger(v) && v >= 0;
+const isCards = (list) => Array.isArray(list) && list.every((key) => Object.hasOwn(CARDS, key));
+const pack = () => JSON.stringify({ v: 3, ...session.save });
 
 export function parseSave(raw) {
   const data = JSON.parse(raw);
-  // 旧版只存过最好成绩，没有进度可以继承。
-  if (data.v !== 2) return null;
-  const { day, coins, up, stars } = data;
-  const ok = whole(day) && day > 0 && whole(coins) && Array.isArray(stars) && stars.every((s) => whole(s) && s <= 3)
-    && Object.entries(up).every(([key, lv]) => UPGRADES[key] && whole(lv) && lv <= UPGRADES[key].costs.length);
+  // 旧版是设备商店的进度，和现在的一轮六局对不上，不继承。
+  if (data.v !== 3) return null;
+  const { run, best } = data;
+  const ok = whole(run.round) && run.round >= 1 && run.round <= ROUNDS && isCards(run.cards) && whole(run.score)
+    && whole(run.stock.coffee) && whole(run.stock.milk) && (run.offer === null || isCards(run.offer))
+    && whole(best.round) && whole(best.score) && whole(best.wins);
   if (!ok) throw new Error('云档字段不对');
-  return { day, coins, up, stars };
+  return { run, best };
 }
 
 export async function loadSave() {
@@ -38,11 +40,12 @@ export async function loadSave() {
       console.warn('云档内容损坏，不覆盖', error);
       return;
     }
-    // 读档晚到时，以走得更远的那份为准。
-    if (cloud && cloud.day >= session.save.day) {
-      const early = session.save.day === 1 && !Object.keys(session.save.up).length ? session.save.coins : 0;
-      Object.assign(session.save, cloud, { coins: cloud.coins + early });
-      session.loads += 1;
+    if (cloud) {
+      const { save } = session;
+      const { best } = save;
+      // 读档晚到时，这边已经打过一局就留着这边的这一轮，只合并纪录。
+      if (save.run.score === 0 && best.score === 0) { save.run = cloud.run; session.loads += 1; }
+      for (const key of Object.keys(best)) best[key] = Math.max(best[key], cloud.best[key]);
     }
   }
   loaded = true;
@@ -51,14 +54,13 @@ export async function loadSave() {
 export function writeSave() {
   if (!loaded || timer !== null) return;
   timer = setTimeout(async () => {
-    const raw = JSON.stringify({ v: 2, ...session.save });
+    const raw = pack();
     const result = await dy.saveArchive(raw);
     timer = null;
     if (!result.ok) {
-      console.warn('云档没存上，下次收摊再试', result.code, result.logid);
+      console.warn('云档没存上，下一局再试', result.code, result.logid);
       return;
     }
-    saved = raw;
-    if (JSON.stringify({ v: 2, ...session.save }) !== saved) writeSave();
+    if (pack() !== raw) writeSave();
   }, GAP);
 }

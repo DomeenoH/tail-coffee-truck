@@ -1,14 +1,27 @@
-// 收摊结算和买设备两张面板。只负责画和给出点按区域，流程在 scenes/detail.js。
-import { INK, at, backOut, box, clamp, coin, ell, line, medal, text, wave } from './draw.js';
-import { UPGRADES } from './rules.js';
-import { costOf, session } from './session.js';
+// 备料时的预告板，和结算那一屏（过关选卡、通关、打烊）。只负责画和给出点按区域。
+import { itemIcon } from './bench.js';
+import { INK, at, backOut, box, clamp, ell, text, wave } from './draw.js';
+import { CARDS, MENU, ROUNDS } from './rules.js';
 import { drawTail } from './tail.js';
 
-const TINT = { 机器: '#ff9d5c', 食材: '#8fc765', 店面: '#6fb3d6' };
-export const nextRect = { x: -190, y: 1120, w: 380, h: 104 };
+const TINT = { 搓: '#ff8a3c', 客: '#6fb3d6', 赌: '#d9502f' };
+export const nextRect = { x: -190, y: 1090, w: 380, h: 108 };
+export const cardRects = (offer) => offer.map((key, i) => ({ key, x: -262, y: 490 + i * 186, w: 524, h: 168 }));
+const names = (cards) => cards.map((key) => CARDS[key].name).join('、');
 
-export function cardRects() {
-  return Object.keys(UPGRADES).map((key, i) => ({ key, x: -268 + (i % 2) * 272, y: 190 + Math.floor(i / 2) * 226, w: 264, h: 214 }));
+export function drawForecast(ctx, g, day, t) {
+  const s = day.started ? 1 : backOut(clamp((day.t - 1.3) * 4));
+  if (s <= 0) return;
+  const { guests, cups, fav } = day.forecast;
+  at(ctx, 0, (g.bubble + g.counter) / 2, s, s, 0, () => {
+    box(ctx, -236, -126, 472, 244, 26, '#4a332b', INK, 7);
+    box(ctx, -224, -114, 448, 220, 18, '#3f5a4c');
+    text(ctx, `要来 ${guests} 位，点 ${cups} 杯`, 0, -76, 42, '#fff6e2', { max: 420 });
+    itemIcon(ctx, { kind: fav }, -112, 0, 1.5 + wave(t, 5) * 0.05);
+    text(ctx, `最爱 ${MENU[fav].name}`, 44, -14, 44, '#ffe37a', { max: 250 });
+    text(ctx, day.orders.some((order) => order.boss) ? '最后还有大胃王！' : '搓多少，你来赌', 44, 34, 30, '#fff6e2', { max: 250 });
+    text(ctx, day.cards.length ? `强化：${names(day.cards)}` : `最多气跑 ${day.allow} 位`, 0, 82, 26, '#b9d3c2', { max: 420 });
+  });
 }
 
 function veil(ctx, g, a) {
@@ -16,72 +29,60 @@ function veil(ctx, g, a) {
   ctx.fillRect(g.left - 20, g.top - 20, g.right - g.left + 40, g.bottom - g.top + 40);
 }
 
-export function drawNext(ctx, label, t, pressed) {
+function drawCard(ctx, r, age, i, picked) {
+  const s = backOut(clamp((age - 0.35 - i * 0.14) * 4)) * (1 + (picked === r.key ? 0.06 : 0));
+  if (s <= 0) return;
+  const card = CARDS[r.key];
+  at(ctx, 0, r.y + r.h / 2, s, s, 0, () => {
+    box(ctx, -r.w / 2, -r.h / 2 + 8, r.w, r.h - 8, 30, '#a5622f', INK, 6);
+    box(ctx, -r.w / 2, -r.h / 2, r.w, r.h - 10, 30, picked === r.key ? '#ffe37a' : '#fff6e2', INK, 6);
+    ell(ctx, -r.w / 2 + 78, -5, 50, 50, TINT[card.tag], INK, 6);
+    text(ctx, card.tag, -r.w / 2 + 78, -4, 54, '#fffdf6', { outline: INK, width: 9 });
+    text(ctx, card.name, -r.w / 2 + 150, -36, 46, INK, { align: 'left', max: 350 });
+    text(ctx, card.text, -r.w / 2 + 150, 20, 30, '#8a4a2c', { align: 'left', max: 356 });
+  });
+}
+
+function drawButton(ctx, label, t, pressed) {
   const r = nextRect;
   const s = 1 + wave(t, 8) * 0.03;
-  at(ctx, r.x + r.w / 2, r.y + r.h / 2, s, s, 0, () => {
+  at(ctx, 0, r.y + r.h / 2, s, s, 0, () => {
     box(ctx, -r.w / 2, -r.h / 2 + 8, r.w, r.h - 8, 36, '#a93c31', INK, 6);
     box(ctx, -r.w / 2, -r.h / 2 + pressed * 7, r.w, r.h - 11, 36, '#ff6a4a', INK, 6);
     text(ctx, label, 0, pressed * 7 - 1, 46, '#fffdf6', { outline: INK, width: 10, max: r.w - 40 });
   });
 }
 
-export function drawResult(ctx, g, day, stars, age, t) {
-  veil(ctx, g, clamp(age * 2) * 0.6);
-  at(ctx, 0, (1 - backOut(age * 2)) * -700, 1, 1, 0, () => {
-    box(ctx, -250, 210, 500, 850, 40, '#fff6e2', INK, 8);
-    text(ctx, `第 ${day.n} 天收摊`, 0, 268, 50, INK);
-    for (let i = 0; i < 3; i++) {
-      const got = i < stars;
-      const k = clamp((age - 0.8 - i * 0.35) * 4);
-      const size = got ? 74 * (2 - backOut(k)) : 56;
-      medal(ctx, (i - 1) * 142, 384, 56, '#e2d3c0', '#c5b5a4', 5);
-      if (got && k > 0) medal(ctx, (i - 1) * 142, 384, size, '#ffcf3f', INK, 7);
-    }
-    const lines = [['收入', String(Math.round(day.income * clamp((age - 0.3) * 1.6)))], ['出单', `${day.orders} 单`], ['气跑', `${day.lost} 位`], ['最高连击', String(day.bestCombo)], ['狂点', `${day.taps} 下`]];
-    lines.forEach(([name, value], i) => {
-      const y = 492 + i * 54;
-      text(ctx, name, -200, y, 34, '#8a6350', { align: 'left' });
-      text(ctx, value, 200, y, i ? 36 : 48, i ? INK : '#d9502f', { align: 'right' });
-    });
-    const next = day.plan.goals[stars];
-    const tip = stars === 0 ? `差 ${next - day.income} 就过关！钱照拿` : next ? `再赚 ${next - day.income} 就 ${stars + 1} 星！` : '满星！传奇手速！';
-    text(ctx, tip, 0, 782, 38, '#d9502f', { max: 460 });
-    drawTail(ctx, 0, 1056, 236, { t, mood: stars === 3 ? 'cheer' : stars ? 'happy' : 'panic' });
-  });
+const title = (str, y, size, color) => (ctx) => text(ctx, str, 0, y, size, color, { outline: INK, width: 14, max: 530 });
+
+// 过关：上面是这局成绩，下面三张卡，点一张直接开下一局。
+export function drawPick(ctx, g, { day, run, age, t, picked }) {
+  veil(ctx, g, clamp(age * 4) * 0.84);
+  drawTail(ctx, 0, 262, 230, { t, mood: 'happy' });
+  title(`第 ${run.round} 局过关！`, 310, 66, '#ffe37a')(ctx);
+  if (day.over) text(ctx, `送走 ${day.served} 位　收入 ${day.income}　${day.bestCombo} 连击`, 0, 376, 32, '#fff6e2', { max: 530 });
+  text(ctx, '挑一张，开下一局', 0, 440, 40, '#fffdf6', { outline: INK, width: 9 });
+  cardRects(run.offer).forEach((r, i) => drawCard(ctx, r, age, i, picked));
+  if (run.cards.length) text(ctx, `已有：${names(run.cards)}`, 0, 1080, 28, '#f3d9b8', { max: 530 });
 }
 
-export function drawUpgrades(ctx, g, t, flash) {
-  const { save } = session;
-  veil(ctx, g, 0.86);
-  text(ctx, '收摊买设备', -262, 118, 52, '#fffdf6', { align: 'left', outline: INK, width: 10 });
-  box(ctx, 66, 90, 204, 58, 29, '#fff6e2', INK, 5);
-  coin(ctx, 98, 119, 21, t * 2);
-  text(ctx, String(save.coins), 188, 120, 38, INK, { max: 126 });
-  for (const r of cardRects()) {
-    const u = UPGRADES[r.key];
-    const lv = save.up[r.key] || 0;
-    const cost = costOf(r.key);
-    const locked = (u.from || 1) > save.day;
-    const max = cost === undefined;
-    const rich = !locked && !max && cost <= save.coins;
-    const s = 1 + (flash[r.key] || 0) * 0.08 + (rich ? wave(t, 5, r.y) * 0.008 : 0);
-    at(ctx, r.x + r.w / 2, r.y + r.h / 2, s, s, 0, () => {
-      const x = -r.w / 2;
-      const y = -r.h / 2;
-      box(ctx, x, y, r.w, r.h, 24, locked ? '#b3a59a' : '#fff6e2', rich ? '#ffcf3f' : INK, rich ? 9 : 5);
-      box(ctx, x + 12, y + 12, 64, 32, 12, TINT[u.kind]);
-      text(ctx, u.kind, x + 44, y + 29, 22, '#fffdf6');
-      text(ctx, u.name, x + 88, y + 30, 33, INK, { align: 'left', max: r.w - 100 });
-      u.costs.forEach((_, i) => ell(ctx, x + 26 + i * 28, y + 66, 10, 10, i < lv ? '#ff6a4a' : '#dccbb8', INK, 3.5));
-      text(ctx, u.effect[lv], 0, y + 98, 25, '#8a6350', { max: r.w - 24 });
-      if (!max) {
-        line(ctx, [[-9, y + 113], [0, y + 121], [9, y + 113]], '#d9502f', 5);
-        text(ctx, u.effect[lv + 1], 0, y + 139, 27, '#d9502f', { max: r.w - 24 });
-      }
-      box(ctx, x + 14, y + r.h - 56, r.w - 28, 44, 16, rich ? '#6cbf63' : '#a4968b', INK, 4);
-      const label = locked ? `第 ${u.from} 天解锁` : max ? '满级' : rich ? `买！ ${cost}` : `${cost}`;
-      text(ctx, label, 0, y + r.h - 33, 29, '#fffdf6', { outline: INK, width: 7 });
+// 一轮结束：通关或打烊。
+export function drawEnd(ctx, g, { day, report, best, age, t, pressed, ready }) {
+  const win = report.kind === 'win';
+  veil(ctx, g, clamp(age * 4) * 0.8);
+  at(ctx, 0, (1 - backOut(age * 2.2)) * -700, 1, 1, 0, () => {
+    box(ctx, -256, 200, 512, 850, 40, '#fff6e2', INK, 8);
+    drawTail(ctx, 0, 478, 256, { t, mood: win ? 'cheer' : 'panic' });
+    title(win ? '六局全过！' : '今天打烊了', 530, 66, win ? '#ffe37a' : '#ff9c8a')(ctx);
+    const why = win ? '大胃王都吃饱了' : day.bossLost ? '大胃王气跑了' : `气跑 ${day.lost} 位，超了`;
+    text(ctx, why, 0, 600, 34, '#8a6350', { max: 460 });
+    const lines = [['打到', `第 ${report.round} / ${ROUNDS} 局`], ['总收入', String(report.score)], ['最好', String(best.score)], ['通关', `${best.wins} 次`]];
+    lines.forEach(([name, value], i) => {
+      text(ctx, name, -200, 672 + i * 58, 34, '#8a6350', { align: 'left' });
+      text(ctx, value, 200, 672 + i * 58, 40, i === 1 ? '#d9502f' : INK, { align: 'right' });
     });
-  }
+    if (report.record) text(ctx, '新纪录！', 0, 916, 44, '#d9502f');
+    text(ctx, report.cards.length ? names(report.cards) : '这轮还没拿到强化', 0, 980, 28, '#8a6350', { max: 460 });
+  });
+  if (ready) drawButton(ctx, '再来一轮！', t, pressed);
 }

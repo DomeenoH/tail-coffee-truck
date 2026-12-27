@@ -1,4 +1,4 @@
-// 模拟抖音宿主，用真实触摸把 Feed 一单和详情的两整天打完，截图留证。
+// 模拟抖音宿主，用真实触摸把 Feed 一单和详情的几局打完，截图留证。
 // 它不能代替官方 check / preview 和真机，只负责在没登录 CLI 时尽早发现问题。
 // 用法：npm i --no-save playwright-core && node tools/playtest.mjs [截图目录]
 // 浏览器默认 /usr/bin/chromium，可用环境变量 CHROMIUM 指定。
@@ -93,25 +93,20 @@ async function open({ w, h, dpr = 2, start = 'feed', noArea = false, official = 
   await page.goto(URL_BASE);
   await page.waitForFunction(() => window.HOST.readyAt > 0);
   await page.evaluate(async () => {
-    const [stage, bench, shared, shop, panels] = await Promise.all(['stage', 'bench', 'session', 'shop', 'panels'].map((n) => import(`/src/${n}.js`)));
+    const [stage, bench, shared, panels] = await Promise.all(['stage', 'bench', 'session', 'panels'].map((n) => import(`/src/${n}.js`)));
     const layout = (scene) => stage.makeLayout(innerWidth, innerHeight, 1, window.HOST.zones && window.HOST.zones[scene], scene);
     const all = (scene, day) => { const r = bench.benchRects(layout(scene), day); return [...r.tray, ...r.keys, ...r.machines]; };
     window.PLAY = {
       layout, all, session: shared.session, next: panels.nextRect, cards: panels.cardRects,
       day: () => shared.session.detailDay,
       feedDay: () => shared.session.feedDay,
-      // 眼下该点的位置；没单可做就去点机器囤货。
+      // 眼下该点的位置；没单可做就补料。
       target() {
-        const g = layout('detail');
         const day = shared.session.detailDay;
-        if (day.crow && !day.crow.hit && day.crow.t > 0.6) return { ...shop.crowAt(g, day.crow), act: 'crow' };
-        let h = day.hint();
-        if (h && h.act === 'bake' && day.oven.state === 'bake') h = null;
-        if (!h) h = { act: 'pump', station: day.stock.coffee <= day.stock.milk ? 'coffee' : 'milk' };
-        const list = h.act === 'collect' ? bench.pileRects(g, day) : all('detail', day);
-        const r = list.find((b) => b.act === h.act && (h.id === undefined || b.id === h.id) && (h.at === undefined || b.at === h.at)
+        const h = day.hint() || { act: 'pump', station: day.stock.coffee <= day.stock.milk ? 'coffee' : 'milk' };
+        const r = all('detail', day).find((b) => b.act === h.act && (h.at === undefined || b.at === h.at)
           && (!h.station || b.station === h.station) && (!h.kind || b.kind === h.kind));
-        return r ? { x: r.x + r.w / 2, y: r.y + r.h / 2, act: h.act } : null;
+        return r ? { x: r.x + r.w / 2, y: r.y + r.h / 2 } : null;
       },
     };
   });
@@ -129,10 +124,11 @@ async function open({ w, h, dpr = 2, start = 'feed', noArea = false, official = 
 async function checkZones(p, scene, label) {
   const bad = await p.page.evaluate((s) => {
     const g = PLAY.layout(s);
-    const day = { stats: { tray: 5 }, plan: { menu: ['americano', 'latte', 'cocoa', 'strong', 'cookie'], ice: 1 } };
+    const day = { phase: 'serve', stats: { tray: 4 }, plan: { menu: ['americano', 'latte', 'cocoa', 'strong'] } };
     const list = s === 'feed'
       ? [{ act: '主按钮', x: -212, y: g.buttons, w: 424, h: 106 }, { act: '入口', x: -160, y: g.buttons + 118, w: 320, h: 108 }]
-      : [...PLAY.all(s, day), { act: '下一步', ...PLAY.next }, ...PLAY.cards().map((c) => ({ act: c.key, ...c })), { act: '顶栏', x: -g.w / 2, y: 0, w: g.w, h: 100 }];
+      : [...PLAY.all(s, day), ...PLAY.all(s, { ...day, phase: 'prep' }), { act: '下一步', ...PLAY.next },
+        ...PLAY.cards(['quick', 'keep', 'greed']).map((c) => ({ act: c.key, ...c })), { act: '顶栏', x: -g.w / 2, y: 0, w: g.w, h: 100 }];
     list.push({ act: '顾客区', x: -g.w / 2, y: g.bubble, w: g.w, h: g.counter - g.bubble });
     const out = [];
     for (const r of list) {
@@ -165,41 +161,49 @@ async function feedRun(p, label) {
   await p.page.waitForTimeout(250);
   await p.shot(`${label}-feed-paid`);
   const income = await p.page.evaluate(() => PLAY.feedDay().income);
-  check(`${label} Feed 单击做完一单收到金币`, taps === 8 && income >= 20 && sec < 16, `${taps} 次点按 ${sec.toFixed(1)} 秒 收入 ${income}`);
+  check(`${label} Feed 单击做完一单收到金币`, taps === 7 && income >= 20 && sec < 16, `${taps} 次点按 ${sec.toFixed(1)} 秒 收入 ${income}`);
 }
 
 const state = (p) => p.page.evaluate(() => {
   const d = PLAY.day();
-  return { n: d.n, t: d.t, over: d.over, fever: d.fever, seats: d.customers.length, queue: d.queue, crow: Boolean(d.crow), burnt: d.oven.state, late: d.waiting().some((c) => c.patience / c.max < 0.28), income: d.income, orders: d.orders, lost: d.lost, taps: d.taps, fevers: d.fevers, combo: d.bestCombo, stars: d.stars() };
+  return { n: d.n, phase: d.phase, left: d.left, t: d.t, over: d.over, passed: d.passed(), fever: d.fever, seats: d.waiting().length, boss: d.customers.some((c) => c.boss && c.state === 'wait'), late: d.waiting().some((c) => c.patience / c.max < 0.28), income: d.income, served: d.served, lost: d.lost, taps: d.taps, combo: d.bestCombo, stock: { ...d.stock } };
 });
 
-// 用真实触摸狂点一整天。pause 是两次点按之间的间隔。
-async function dayRun(p, label, pause) {
+// 用真实触摸打一局：先狂搓，开门后按提示出餐。pause 是两次点按之间的间隔。
+async function roundRun(p, label, pause) {
   const done = new Set();
   const once = async (key, when) => { if (when && !done.has(key)) { done.add(key); await p.shot(`${label}-${key}`); } };
+  await p.page.waitForTimeout(500);
+  await p.shot(`${label}-opening`);
+  await p.page.waitForTimeout(1500);
+  await p.shot(`${label}-forecast`);
   const began = Date.now();
   let s = await state(p);
-  let max = 0;
+  let ready = null;
   while (!s.over && Date.now() - began < 130000) {
-    max = Math.max(max, s.seats);
-    await once('open', s.t > 0.5);
-    await once('busy', s.seats === 3 && s.t > 14);
-    await once('cut' /* 'd1-cut' */, s.fever > 5.3);
-    await once('cut', s.fever > 5.3);
-    await once('fever', s.fever > 0 && s.fever < 5);
-    await once('late', s.late);
-    await once('crow', s.crow);
-    await once('sprint', s.t > 82);
+    if (s.phase === 'serve' && !ready) ready = s.stock;
+    await once('prep', s.phase === 'prep' && s.left < 7);
+    await once('fever', s.fever > 0 && s.fever < 2.6);
+    await once('busy', s.phase === 'serve' && s.seats === 3);
+    await once('late', s.late && !s.fever);
+    await once('boss', s.boss);
     const at = await p.page.evaluate(() => PLAY.target());
     if (at) await p.tap('detail', at.x, at.y);
     await p.page.waitForTimeout(pause);
     s = await state(p);
   }
   const sec = (Date.now() - began) / 1000;
-  check(`${label} 第 ${s.n} 天打到收摊`, s.over && sec < 112 && max <= 3, `${sec.toFixed(1)} 秒 收入 ${s.income} ${s.stars} 星 出单 ${s.orders} 气跑 ${s.lost} 狂点 ${s.taps} 爆单 ${s.fevers} 连击 ${s.combo}`);
-  await p.page.waitForTimeout(2600);
+  check(`${label} 第 ${s.n} 局打完`, s.over && sec < 75, `${sec.toFixed(1)} 秒 ${s.passed ? '过关' : '没过'} 备料 ${JSON.stringify(ready)} 送走 ${s.served} 气跑 ${s.lost} 收入 ${s.income} 搓 ${s.taps} 连击 ${s.combo}`);
+  await p.page.waitForTimeout(1500);
   await p.shot(`${label}-result`);
   return s;
+}
+
+async function pick(p, i) {
+  const r = await p.page.evaluate((k) => PLAY.cards(PLAY.session.save.run.offer)[k], i);
+  await p.tap('detail', r.x + r.w / 2, r.y + r.h / 2);
+  await p.page.waitForTimeout(600);
+  return r.key;
 }
 
 async function fps(p, label) {
@@ -215,7 +219,7 @@ async function fps(p, label) {
   console.log('  ', label, `CPU 降速 4 倍时 rAF ${value.toFixed(0)} 次/秒（桌面浏览器，不代表真机）`);
 }
 
-const NEXT = [0, 1172];
+const NEXT = [0, 1144];
 const main = await open({ w: 390, h: 844 });
 await checkZones(main, 'feed', '390x844');
 await checkZones(main, 'detail', '390x844');
@@ -235,8 +239,7 @@ check('Feed 滑动和长按不触发玩法', before === await feedState());
 await main.tap('feed', 0, 884 + 118 + 54);
 await main.page.waitForFunction(() => PLAY.day());
 await main.page.waitForTimeout(450);
-await main.shot('d1-opening');
-check('Feed 赚的钱带进详情当本金', await main.page.evaluate(() => PLAY.session.save.coins === PLAY.feedDay().income));
+check('Feed 做过一单，第一局多两份料', await main.page.evaluate(() => PLAY.day().stock.coffee === 1 && PLAY.day().stock.milk === 1));
 await main.page.waitForTimeout(300);
 await main.page.evaluate(() => HOST.hide());
 const paused = await main.page.evaluate(() => PLAY.day().t);
@@ -247,44 +250,63 @@ await main.page.waitForTimeout(500);
 const resumed = await main.page.evaluate(() => PLAY.day().t);
 check('切后台暂停、回来接着走', still === paused && resumed > still && resumed < still + 1);
 await fps(main, '详情');
-const first = await dayRun(main, 'd1', 70);
-await main.page.evaluate(() => { HOST.hide(); HOST.show(); });
-await main.tap('detail', ...NEXT);
-await main.page.waitForTimeout(400);
-await main.shot('d1-shop');
-const coins = await main.page.evaluate(() => PLAY.session.save.coins);
-const card = await main.page.evaluate(() => PLAY.cards()[0]);
-await main.tap('detail', card.x + card.w / 2, card.y + card.h / 2);
-await main.page.waitForTimeout(150);
-const bought = await main.page.evaluate(() => [PLAY.session.save.up.brewer, PLAY.session.save.coins]);
-check('收摊能买设备并扣钱', first.stars > 0 && bought[0] === 1 && bought[1] < coins, `${coins} → ${bought[1]}`);
-await main.tap('detail', ...NEXT);
-await main.page.waitForTimeout(400);
-const second = await main.page.evaluate(() => [PLAY.day().n, PLAY.day().stats.taps.coffee, PLAY.day().over]);
-check('开第二天，设备已生效', second[0] === 2 && second[1] === 8 && !second[2], JSON.stringify(second));
-await main.page.waitForTimeout(3600);
-const archive = JSON.parse(await main.page.evaluate(() => HOST.store));
-check('进度写进云档', archive.v === 2 && archive.day === 2 && archive.up.brewer === 1, JSON.stringify(archive));
+// 按住机器来回搓，也能一直出料；备料时间从第一下开始算
+const idle = await main.page.evaluate(() => PLAY.day().left === PLAY.day().stats.prep);
+const box = await main.page.evaluate(() => { const g = PLAY.layout('detail'); const r = PLAY.all('detail', PLAY.day())[0]; return { x: g.ox + (r.x + r.w / 2) * g.k, y: g.oy + (r.y + r.h / 2) * g.k, d: r.w * 0.3 * g.k }; });
+await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: box.x, y: box.y }] });
+for (let i = 0; i < 24; i++) {
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: box.x + (i % 2 ? box.d : -box.d), y: box.y }] });
+  await main.page.waitForTimeout(40);
+}
+await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+const rubbed = await main.page.evaluate(() => PLAY.day().taps);
+check('按住来回搓有效，且没动手不计时', idle && rubbed >= 5 && rubbed <= 14, `约 1 秒 ${rubbed} 下`);
+const first = await roundRun(main, 'r1', 60);
+check('第 1 局能过关并出三张卡', first.passed && await main.page.evaluate(() => PLAY.session.save.run.offer.length === 3));
 await main.page.evaluate(() => HOST.go('feed'));
 await main.page.waitForTimeout(300);
 await main.page.evaluate(() => HOST.go('detail'));
-await main.page.waitForTimeout(300);
-check('切回详情还是同一天', await main.page.evaluate(() => PLAY.day().n === 2 && PLAY.day().t > 1));
+await main.page.waitForTimeout(1400);
+const key = await pick(main, 0);
+const next = await main.page.evaluate(() => [PLAY.day().n, PLAY.day().cards, PLAY.day().over]);
+check('点卡直接开第 2 局，强化生效', next[0] === 2 && next[1][0] === key && !next[2], JSON.stringify(next));
+await main.page.waitForTimeout(3600);
+const archive = JSON.parse(await main.page.evaluate(() => HOST.store));
+check('进度写进云档', archive.v === 3 && archive.run.round === 2 && archive.run.cards[0] === key, JSON.stringify(archive));
 const played = await main.page.evaluate(() => HOST.played);
-const silent = ['bgm', 'rush', 'coffee', 'milk', 'unit', 'pour', 'serve', 'coin', 'yay', 'ring', 'fever', 'star', 'buy', 'done'].filter((n) => !played[`${n}.mp3`]);
+const silent = ['bgm', 'rush', 'coffee', 'milk', 'unit', 'pour', 'serve', 'coin', 'yay', 'ring', 'fever', 'buy', 'done'].filter((n) => !played[`${n}.mp3`]);
 check('关键操作都有声音真的播出来', silent.length === 0, silent.join(' '));
 check('全程无报错、无外链请求', main.errors.length + main.outside.length === 0, [...main.errors, ...main.outside].slice(0, 3).join(' | '));
 await main.context.close();
 
-// 读一份第 6 天的云档：全菜单、加冰、烤箱、乌鸦都在场
-const late = await open({ w: 390, h: 844, start: 'detail', store: JSON.stringify({ v: 2, day: 6, coins: 900, up: { brewer: 1, frother: 1, tray: 1, shade: 1, beans: 1 }, stars: [3, 2, 2, 1, 2] }) });
+// 读一份打到第 6 局的云档：四种饮品，压轴大胃王
+const saved = (round, cards) => JSON.stringify({ v: 3, run: { round, cards, stock: { coffee: 0, milk: 0 }, score: 1500, offer: null }, best: { round: round - 1, score: 1500, wins: 0 } });
+const late = await open({ w: 390, h: 844, start: 'detail', store: saved(6, ['third', 'calm', 'extra', 'quick', 'fresh']) });
 await late.page.waitForFunction(() => PLAY.day() && PLAY.day().n === 6);
-await dayRun(late, 'd6', 90);
+const last = await roundRun(late, 'r6', 60);
+const end = await late.page.evaluate(() => [PLAY.session.save.run.round, PLAY.session.save.best.wins]);
+check('第 6 局结束后回到第 1 局', end[0] === 1 && end[1] === (last.passed ? 1 : 0), JSON.stringify(end));
 await late.tap('detail', ...NEXT);
-await late.page.waitForTimeout(400);
-await late.shot('d6-shop');
-check('第 6 天无报错', late.errors.length === 0, late.errors[0] || '');
+await late.page.waitForTimeout(300);
+check('再来一轮', await late.page.evaluate(() => PLAY.day().n === 1 && !PLAY.day().over) && late.errors.length === 0, late.errors[0] || '');
 await late.context.close();
+
+// 手慢的人：看忙起来和催单的画面
+const slow = await open({ w: 390, h: 844, start: 'detail', store: saved(4, ['quick', 'third', 'sweet']) });
+await slow.page.waitForFunction(() => PLAY.day() && PLAY.day().n === 4);
+await roundRun(slow, 'r4', 330);
+await slow.context.close();
+
+// 故意不出餐：气跑超了就打烊
+const lazy = await open({ w: 390, h: 844, start: 'detail', store: saved(3, ['quick', 'keep']) });
+await lazy.page.waitForFunction(() => PLAY.day() && PLAY.day().n === 3);
+await lazy.page.waitForTimeout(300);
+await lazy.tap('detail', -130, 1000);
+await lazy.page.waitForFunction(() => PLAY.day().over, null, { timeout: 60000 });
+await lazy.page.waitForTimeout(1500);
+await lazy.shot('lose');
+check('没过就打烊，从第 1 局重来', await lazy.page.evaluate(() => PLAY.session.save.run.round === 1 && PLAY.session.save.run.cards.length === 0) && lazy.errors.length === 0);
+await lazy.context.close();
 
 for (const size of [{ w: 360, h: 640, dpr: 3 }, { w: 430, h: 932, dpr: 3 }, { w: 393, h: 786, noArea: true }]) {
   const label = `${size.w}x${size.h}${size.noArea ? '-无快照' : ''}`;

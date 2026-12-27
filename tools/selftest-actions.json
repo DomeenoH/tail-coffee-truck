@@ -128,28 +128,7 @@
     },
     {
       "id": "feed-7",
-      "name": "Feed 单击：递出",
-      "scene": "feed",
-      "canvas_point": {
-        "x": 0.5,
-        "y": 0.763
-      },
-      "gesture": {
-        "type": "tap"
-      },
-      "expect": {
-        "region_change": {
-          "x": 0.1,
-          "y": 0.35,
-          "width": 0.7,
-          "height": 0.45,
-          "min_fraction": 0.002
-        }
-      }
-    },
-    {
-      "id": "feed-8",
-      "name": "Feed 单击：收钱",
+      "name": "Feed 单击：递出并收钱",
       "scene": "feed",
       "canvas_point": {
         "x": 0.5,
