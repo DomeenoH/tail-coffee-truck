@@ -3,7 +3,7 @@ import { paper, ribbon, title } from './skin.js';
 import { createAmbient } from './ambient.js';
 import { balloon, money } from './art.js';
 import { benchRects, drawBench, drawPointer, itemIcon } from './bench.js';
-import { INK, at, backOut, box, clamp, easeInOut, lerp, line, shape, star, text, wave } from './draw.js';
+import { INK, at, backOut, box, clamp, easeInOut, heart, lerp, line, shape, star, text, wave } from './draw.js';
 import { ENTRANCE, drawEntrance } from './entrance.js';
 import { guide, recovery } from './guide.js';
 import { KINDS } from './day.js';
@@ -29,6 +29,9 @@ export function createShop(scene) {
   const air = createAmbient();
   // 主菜单上轮流来探头的顾客。
   const crowd = Array.from({ length: 3 }, (_, i) => ({ slot: i, id: i, kind: KINDS[i * 3], t: -0.4 * i, stay: 5 + i * 1.7, mood: 'calm' }));
+  let hello = null;
+  let helloIn = 1.6;
+  let nextPal = 0;
   const anim = { press: {}, shake: {}, pour: {} };
   let g = null;
   let day = null;
@@ -219,9 +222,14 @@ export function createShop(scene) {
 
   function drawKeeper(ctx, idle) {
     const panic = !feed && !idle && hurried();
-    const mood = cheer > 0 ? 'happy' : panic ? 'sad' : work > 0 ? 'work' : 'calm';
+    const reply = idle && hello ? Math.sin(clamp((hello.age - 0.38) / 0.84) * Math.PI) : 0;
+    const mood = cheer > 0 || reply > 0.2 ? 'happy' : panic ? 'sad' : work > 0 ? 'work' : 'calm';
     // 往下站一点，围裙以下藏在车沿后面。
-    drawTail(ctx, -g.w * 0.22, g.sill + g.tail * 0.13, g.tail, { t, mood });
+    drawTail(ctx, -g.w * 0.22, g.sill + g.tail * 0.13, g.tail, { t, mood, lean: reply && hello.slot === 1 ? -reply : reply });
+    if (reply > 0.05) {
+      star(ctx, -g.w * 0.035, g.sill - 128 - 20 * reply, reply * 18, '#ffe37a', t * 2);
+      star(ctx, -g.w * 0.005, g.sill - 120, reply * 10, '#fff6e2', -t);
+    }
   }
 
   function drawSpeech(ctx, note) {
@@ -265,7 +273,18 @@ export function createShop(scene) {
     });
   }
 
+  // 只用菜单自己的时钟。客人先招呼，店长再探身回应。
+  function greet(c) {
+    hello = { slot: c.slot, age: 0 };
+    c.stay = Math.max(c.stay, c.t + 1.6);
+    nextPal = (c.slot + 1) % crowd.length;
+    helloIn = 5.4;
+  }
+
   function tickCrowd(dt) {
+    if (hello && (hello.age += dt) >= 1.3) hello = null;
+    helloIn -= dt;
+    if (helloIn <= 0 && crowd[nextPal].t > 0.45) greet(crowd[nextPal]);
     for (const c of crowd) {
       c.t += dt;
       if (c.t < c.stay) continue;
@@ -280,7 +299,7 @@ export function createShop(scene) {
     if (pal) {
       play('tap');
       fx.hearts(pal.boss ? 0 : g.slotX(pal.slot), g.head - 30);
-      if (!day) pal.mood = 'happy';
+      if (!day) greet(pal);
       return false;
     }
     const hit = air.poke(p, g);
@@ -304,8 +323,8 @@ export function createShop(scene) {
     get guidance() { return guidance(); },
     rectFor,
     setLayout(next) { g = next; },
-    close() { day = null; speech = null; cheer = 0; quake = 0; cut = 0; entrance = null; fx.clear(); },
-    open(next, wait = 1.1, teach = false) { teaching = teach; reveal = wait; day = next; shown = 0; speech = null; cheer = 0; quake = 0; cut = 0; entrance = null; fx.clear(); },
+    close() { hello = null; helloIn = 1.6; day = null; speech = null; cheer = 0; quake = 0; cut = 0; entrance = null; fx.clear(); },
+    open(next, wait = 1.1, teach = false) { hello = null; teaching = teach; reveal = wait; day = next; shown = 0; speech = null; cheer = 0; quake = 0; cut = 0; entrance = null; fx.clear(); },
     emit(type, data) { if (day && react[type]) react[type](data); },
     shake: () => (quake > 0.2 ? [wave(clock, 71) * quake, wave(clock, 83, 1) * quake] : [0, 0]),
     tick(dt) {
@@ -340,7 +359,14 @@ export function createShop(scene) {
       for (const c of crowd) {
         if (c.t < 0) continue;
         const up = backOut(clamp(c.t * 2.4)) * clamp((c.stay - c.t) * 4);
-        drawGuest(ctx, g, c, g.slotX(c.slot), 0, { t: t + c.id, mood: c.mood, blink: false, look: 0, down: (1 - up) * 230 });
+        const waveHi = hello && hello.slot === c.slot ? Math.sin(clamp(hello.age / 0.94) * Math.PI) : 0;
+        const x = g.slotX(c.slot);
+        const look = waveHi * (c.slot === 1 ? 1 : -1);
+        drawGuest(ctx, g, c, x, waveHi * 12, {
+          t: t + c.id, mood: waveHi > 0.1 ? 'happy' : c.mood,
+          blink: (t + c.id) % 3.7 < 0.12, look, down: (1 - up) * 230,
+        });
+        if (waveHi > 0.05) heart(ctx, x + look * 42, g.counter - 250 - 22 * waveHi, 18 * waveHi, '#ff826d', '#fff6e2', 4);
       }
       counter(ctx, g, 260);
       air.front(ctx, g, t);
@@ -356,7 +382,7 @@ export function createShop(scene) {
       day.customers.forEach((c) => drawCustomer(ctx, c));
       counter(ctx, g);
       day.customers.forEach((c) => { if (c.npc && (c.state === 'wait' || c.state === 'happy')) drawPlate(ctx, g, c, g.slotX(c.slot)); });
-      air.front(ctx, g, t);
+      air.front(ctx, g, t, day.event);
       if (!feed && !day.event) daylight(ctx, g, (day.n - 1) / 6);
       if (!feed && day.phase === 'prep') drawForecast(ctx, g, day, t, reveal);
       day.customers.forEach((c) => (c.state === 'in' || c.state === 'wait' ? drawBubble : drawWord)(ctx, c));

@@ -35,6 +35,39 @@ export function paintSky(ctx, g, event) {
   lampGlow(ctx, g);
 }
 
+// 日光落在车后和柜台两侧，阴影不扫过按钮与点单气泡。
+function sunbeams(ctx, g, t) {
+  const x = g.right - 108 + wave(t, 0.46) * 26;
+  const y = g.sill - 54;
+  const sun = ctx.createLinearGradient(0, g.top, 0, y);
+  sun.addColorStop(0, 'rgba(255,246,182,.24)');
+  sun.addColorStop(1, 'rgba(255,250,213,0)');
+  for (const [offset, width] of [[0, 60], [82, 15]]) {
+    const a = x + offset;
+    shape(ctx, [[a, g.top], [a + width, g.top], [a - 190 + width, y], [a - 240, y]], sun);
+  }
+}
+
+function shade(ctx, g, t) {
+  for (const side of [-1, 1]) {
+    const edge = side < 0 ? g.left : g.right;
+    const margin = Math.abs(edge) - g.w / 2;
+    if (margin < 40) continue;
+    const w = Math.min(116, margin - 6);
+    at(ctx, edge, g.front + 66, -side * w / 110, 1, 0, () => {
+      for (let j = 0; j < 2; j++) {
+        const sway = wave(t, 1.2, side + j) * 6;
+        const y = j * 226;
+        line(ctx, [[-8, y + 76], [18, y + 12, 70 + sway, y - 24]], 'rgba(85,55,34,.12)', 6);
+        for (let i = 0; i < 5; i++) {
+          const angle = (i % 2 ? 0.36 : -1.16) + wave(t, 1.7, i) * 0.12;
+          ell(ctx, 8 + i * 16 + sway, y + 43 - i * 19, 26, 11, 'rgba(88,61,38,.14)', null, 0, angle);
+        }
+      }
+    });
+  }
+}
+
 export function createAmbient() {
   let bits = [];
   let kind = '';
@@ -47,10 +80,11 @@ export function createAmbient() {
 
   const seed = (g) => ({ x: g.left + rnd() * (g.right - g.left), y: g.top + rnd() * (g.counter - g.top), v: 0.6 + rnd() * 0.8, p: rnd() * TAU, c: Math.floor(rnd() * 3) });
   const flock = (g, y) => {
+    if (birds.length + 4 > 12) return;
     const dir = rnd() < 0.5 ? 1 : -1;
     for (let i = 0; i < 4; i++) birds.push({ x: (dir > 0 ? g.left - 30 : g.right + 30) - dir * i * 34, y: y + (i % 2) * 20 + i * 6, dir, p: rnd() * TAU });
   };
-  const burst = (x, y) => bursts.push({ x, y, t: 0, c: FLAGS[Math.floor(rnd() * FLAGS.length)] });
+  const burst = (x, y) => bursts.length < 6 && bursts.push({ x, y, t: 0, c: FLAGS[Math.floor(rnd() * FLAGS.length)] });
 
   function drawBits(ctx, g, t) {
     if (kind === 'rain') {
@@ -139,6 +173,7 @@ export function createAmbient() {
     },
     // 店长身后这一层。
     back(ctx, g, t, event, busy) {
+      if (!event || event === 'bloom') sunbeams(ctx, g, t);
       if (event === 'night') drawNight(ctx, g, t);
       for (const p of bursts) {
         const r = 14 + (1 - (1 - p.t / 0.9) ** 3) * 58;
@@ -155,7 +190,8 @@ export function createAmbient() {
       drawSteam(ctx, g, t, busy);
     },
     // 顾客前面这一层：天气和爪印。
-    front(ctx, g, t) {
+    front(ctx, g, t, event) {
+      if (!event || event === 'bloom') shade(ctx, g, t);
       drawBits(ctx, g, t);
       for (const m of marks) at(ctx, m.x, m.y, 1, 1, m.r, () => paw(ctx, 0, 0, 24 + clamp(m.t * 9) * 8, `rgba(255,240,214,${(clamp(1.3 - m.t) * 0.62).toFixed(2)})`));
     },

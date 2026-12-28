@@ -13,6 +13,7 @@
 3. project/src/guide.js、day.js、shop.js 和 project/scenes/detail.js 按本局两台机器的实际出料和第一单推进教学。优先递可交付的杯子，满盘时先清格，保留同一杯 1.5 秒内再点才倒掉。menu.js、panels.js 提示骨头来源和首次选卡。重建 project/fonts/TailRounded.ttf，扩展 tests/rules.test.mjs、tools/playtest.mjs。
 4. assets/art/gen/PROMPTS.md 补齐 6 版 32 格的生成说明。tools/build_art.py 支持按组加整版或单格，单格优先。project/src/{glyphs,menu}.js 区分两种 tray，沿用原图集和无图绘制。新增 tests/test_icons.py。
 5. project/src/{draw,bench,shop,fx,panels,drive,menu}.js 和 project/scenes/{feed,detail}.js 加按键回弹、格内注液、递杯与金币轨迹、连击与爆单反馈、翻卡、升级弹跳和车幕动线。tests/motion.test.mjs 覆盖动画和即时操作。
+6. project/src/{ambient,tail,guests,shop}.js 补日光、台侧树影、菜单招呼与店长回应，限制鸟群与烟花数量，修正缺图探头。tests/motion.test.mjs 补待机与重置。
 
 ## 3. 已运行验证与真实结果
 
@@ -23,12 +24,13 @@
 3. npm test 37/37，含旧档与 1024 字节检查。Chrome 零档 360×640 新手专项 4/4，8 屏 OCR 识别咖啡、奶泡、缺料、满盘、确认、做杯、递杯及自动收款。未增加存档字段，字库无缺字。
 4. npm test 37/37。Python 换图测试 2/2，临时图集 45 格 1752×584，覆盖单格优先、抠底、空格与不透明底拒绝。Chrome 有图和全缺图专项 4/4。未生成店主的 32 张专图。
 5. npm test 41/41，含六格双响与飞杯、粒子上限、翻卡顺序。Chrome 有图和全缺图 4/4，零档新手 4/4。无新增点按、文案或存档字段。
+6. npm test 42/42。Chrome 菜单有图及全缺图共 4/4，待机、点顾客与店长不改进度，开张后未搓不计时。OCR 核对菜单按钮和提示。
 
 ## 4. 未完成事项与下一步第一条指令
 
 先核对 `git status -sb`、`git log -3 --oneline` 与 `git ls-remote origin refs/heads/feat/xiaozhan-v1`。逐阶段验证、更新本文件、单独提交并推送原分支。
 
-下一步从第 6 阶段做待机，然后性能、双端回归和抖音交付。
+下一步从第 7 阶段做性能复测，然后双端回归和抖音交付。
 
 ## 5. 关键约束与已排雷结论
 

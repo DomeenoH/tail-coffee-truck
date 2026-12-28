@@ -31,7 +31,7 @@ export function drawGuest(ctx, g, c, x, lift, o) {
   const boss = c.boss ? BOSS : { size: 1, sink: SINK };
   const shy = c.npc && c.npc.shy;
   if (!hasArt(c.kind)) {
-    drawAnimal(ctx, STAND_IN[c.kind] || 'cat', x, g.head - lift - (c.boss ? 26 : 0), g.animal * (c.boss ? 1.6 : 1), o);
+    drawAnimal(ctx, STAND_IN[c.kind] || 'cat', x, g.head + (o.down || 0) - lift - (c.boss ? 26 : 0), g.animal * (c.boss ? 1.6 : 1), o);
     return;
   }
   const friendly = c.npc && c.npc.warm && mood === 'calm';
@@ -42,7 +42,7 @@ export function drawGuest(ctx, g, c, x, lift, o) {
   const k = g.animal * boss.size;
   // 蹦和走路都用拉长来表现，脚下不离台面，切口才不会露出来。
   const stretch = wave(t, 2.4) * 0.012 + (lift + hop) / SIZE;
-  sprite(ctx, `${c.kind}/${mood}`, x + shake, y, SIZE * k, { sx: 1 - stretch * 0.4, sy: 1 + stretch, rot: shy ? 0.05 : 0 });
+  sprite(ctx, `${c.kind}/${mood}`, x + shake, y, SIZE * k, { sx: 1 - stretch * 0.4, sy: 1 + stretch, rot: shy ? 0.05 : (o.look || 0) * 0.065 });
   if (shy && mood !== 'angry') drawShy(ctx, x + shake, y, k, t);
 }
 

@@ -6,12 +6,13 @@ import { rebound } from '../project/src/draw.js';
 import { createFx } from '../project/src/fx.js';
 import { drawPick } from '../project/src/panels.js';
 import { CARDS } from '../project/src/rogue.js';
+import { createShop } from '../project/src/shop.js';
 import { makeLayout } from '../project/src/stage.js';
 
 const layout = makeLayout(390, 844, 1, null, 'detail');
 
 // 无图 Canvas 记录实际绘制的文字、路径和缩放，不依赖贴图。
-function canvas() {
+function canvas(allowMirror = false) {
   const labels = [];
   const fills = [];
   let depth = 0;
@@ -22,7 +23,7 @@ function canvas() {
     beginPath() {}, closePath() {}, stroke() {}, fill() { fills.push(this.fillStyle); },
     moveTo: finite, lineTo: finite, arc: finite, arcTo: finite, ellipse: finite, fillRect: finite,
     quadraticCurveTo: finite, bezierCurveTo: finite, translate: finite, rotate: finite,
-    scale(x, y) { finite(x, y); assert.ok(x >= 0 && y >= 0); },
+    scale(x, y) { finite(x, y); if (!allowMirror) assert.ok(x >= 0 && y >= 0); },
     createLinearGradient: () => ({ addColorStop() {} }),
     strokeText() {}, fillText(str) { labels.push(str); }, measureText: () => ({ width: 100 }),
   };
@@ -80,4 +81,24 @@ test('满屏彩带仍能递杯、收款，清场不触发上一局回调', () =>
   fx.clear();
   fx.tick(1);
   assert.equal(hits, 2);
+});
+
+test('待机由客人招呼、店长回应，回菜单重置，不会自动开局', () => {
+  const shop = createShop('detail');
+  shop.setLayout(layout);
+  const idle = (steps) => {
+    for (let i = 0; i < steps; i++) shop.tick(0.05);
+    const ctx = canvas(true); // 树影和小动物的耳朵左右对称。
+    shop.drawIdle(ctx);
+    assert.equal(ctx.depth, 0);
+    assert.equal(shop.day, null);
+    return ctx.fills;
+  };
+  assert.ok(!idle(20).includes('#ff826d'));
+  assert.ok(idle(16).includes('#ff826d'));
+  assert.ok(idle(10).includes('#ffe37a'));
+  assert.ok(!idle(16).includes('#ff826d'));
+  shop.open(createDay());
+  shop.close();
+  assert.ok(!idle(1).includes('#ff826d'));
 });
