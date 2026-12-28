@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>尾巴咖啡车</title>
+  <script defer src="//s1.hdslb.com/bfs/seed/toy/app/sdk/toy-sdk.js"></script>
+  <script defer src="./game.js"></script>
+  <style>
+    @font-face { font-family: TailRounded; src: url(./fonts/TailRounded.ttf); }
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #6f3d20; }
+    body { font-family: TailRounded, sans-serif; color: #5a3a2e; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+    canvas { position: fixed; top: 0; left: 50%; width: var(--w); height: var(--h); margin-left: calc(var(--w) / -2); touch-action: none; opacity: 0; transition: opacity .15s; }
+    .ready canvas { opacity: 1; }
+    button { font: inherit; color: inherit; cursor: pointer; }
+    [hidden] { display: none !important; }
+    .board { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(46, 20, 14, .72); }
+    .board.open { display: flex; }
+    .card { position: relative; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; width: min(92vw, 400px); height: min(74vh, 620px); padding: 16px; border: 4px solid #5a3a2e; border-radius: 24px; background: #fff6e2; }
+    .card h2 { margin: 0; text-align: center; font-size: 26px; color: #d9502f; }
+    .close { position: absolute; top: 8px; right: 8px; width: 44px; height: 44px; border: 0; background: none; font-size: 32px; line-height: 1; }
+    .tabs { display: flex; gap: 8px; }
+    .tab { flex: 1; height: 44px; border: 3px solid #5a3a2e; border-radius: 22px; background: #fff; font-size: 17px; }
+    .tab.on { background: #ff6a4a; color: #fff; }
+    .list { flex: 1; min-height: 0; margin: 0; padding: 0; overflow-y: auto; list-style: none; -webkit-overflow-scrolling: touch; }
+    .row { display: flex; align-items: center; gap: 8px; padding: 7px 4px; border-bottom: 2px dashed #ecd6b0; }
+    .rank { flex: none; width: 34px; text-align: center; font-size: 19px; }
+    .top1 .rank { color: #e09400; } .top2 .rank { color: #7f8b95; } .top3 .rank { color: #b5662f; }
+    .top1 .rank, .top2 .rank, .top3 .rank { font-size: 26px; }
+    .face { flex: none; width: 34px; height: 34px; overflow: hidden; border-radius: 50%; background: #f0c98f; }
+    .face img { width: 100%; height: 100%; object-fit: cover; }
+    .who { flex: 1; min-width: 0; }
+    .who b, .who small { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+    .who b { font-family: sans-serif; }
+    .who small { font-size: 12px; color: #8a6350; }
+    .score { flex: none; font-size: 20px; color: #d9502f; }
+    .tip { padding: 40px 8px; text-align: center; color: #8a6350; }
+    .mine { min-height: 22px; text-align: center; }
+    .send, .again { height: 44px; border: 3px solid #5a3a2e; border-radius: 22px; background: #ffd34d; font-size: 17px; }
+    .again { background: #fff; }
+  </style>
+</head>
+<body></body>
+</html>

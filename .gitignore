@@ -1,0 +1,6 @@
+.douyin-interact-bridge-cli/
+node_modules/
+.agents_tmp/
+__pycache__/
+*.zip
+dist/

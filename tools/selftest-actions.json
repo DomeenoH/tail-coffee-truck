@@ -1,0 +1,235 @@
+{
+  "steps": [
+    {
+      "id": "feed-1",
+      "name": "Feed 单击：萃取 1",
+      "scene": "feed",
+      "canvas_point": {
+        "x": 0.365,
+        "y": 0.763
+      },
+      "gesture": {
+        "type": "tap"
+      },
+      "expect": {
+        "region_change": {
+          "x": 0.1,
+          "y": 0.35,
+          "width": 0.7,
+          "height": 0.45,
+          "min_fraction": 0.002
+        }
+      }
+    },
+    {
+      "id": "feed-2",
+      "name": "Feed 单击：萃取 2",
+      "scene": "feed",
+      "canvas_point": {
+        "x": 0.635,
+        "y": 0.763
+      },
+      "gesture": {
+        "type": "tap"
+      },
+      "expect": {
+        "region_change": {
+          "x": 0.1,
+          "y": 0.35,
+          "width": 0.7,
+          "height": 0.45,
+          "min_fraction": 0.002
+        }
+      }
+    },
+    {
+      "id": "feed-3",
+      "name": "Feed 单击：萃取 3",
+      "scene": "feed",
+      "canvas_point": {
+        "x": 0.365,
+        "y": 0.763
+      },
+      "gesture": {
+        "type": "tap"
+      },
+      "expect": {
+        "region_change": {
+          "x": 0.1,
+          "y": 0.35,
+          "width": 0.7,
+          "height": 0.45,
+          "min_fraction": 0.002
+        }
+      }
+    },
+    {
+      "id": "feed-4",
+      "name": "Feed 单击：打奶 1",
+      "scene": "feed",
+      "canvas_point": {
+        "x": 0.635,
+        "y": 0.763
+      },
+      "gesture": {
+        "type": "tap"
+      },
+      "expect": {
+        "region_change": {
+          "x": 0.1,
+          "y": 0.35,
+          "width": 0.7,
+          "height": 0.45,
+          "min_fraction": 0.002
+        }
+      }
+    },
+    {
+      "id": "feed-5",
+      "name": "Feed 单击：打奶 2",
+      "scene": "feed",
+      "canvas_point": {
+        "x": 0.365,
+        "y": 0.763
+      },
+      "gesture": {
+        "type": "tap"
+      },
+      "expect": {
+        "region_change": {
+          "x": 0.1,
+          "y": 0.35,
+          "width": 0.7,
+          "height": 0.45,
+          "min_fraction": 0.002
+        }
+      }
+    },
+    {
+      "id": "feed-6",
+      "name": "Feed 单击：做拿铁",
+      "scene": "feed",
+      "canvas_point": {
+        "x": 0.635,
+        "y": 0.763
+      },
+      "gesture": {
+        "type": "tap"
+      },
+      "expect": {
+        "region_change": {
+          "x": 0.1,
+          "y": 0.35,
+          "width": 0.7,
+          "height": 0.45,
+          "min_fraction": 0.002
+        }
+      }
+    },
+    {
+      "id": "feed-7",
+      "name": "Feed 单击：递出并收钱",
+      "scene": "feed",
+      "canvas_point": {
+        "x": 0.365,
+        "y": 0.763
+      },
+      "gesture": {
+        "type": "tap"
+      },
+      "expect": {
+        "region_change": {
+          "x": 0.1,
+          "y": 0.35,
+          "width": 0.7,
+          "height": 0.45,
+          "min_fraction": 0.002
+        }
+      }
+    },
+    {
+      "id": "feed-enter-detail",
+      "name": "点自绘入口进详情",
+      "scene": "feed",
+      "canvas_point": {
+        "x": 0.5,
+        "y": 0.842
+      },
+      "gesture": {
+        "type": "tap"
+      },
+      "expect": {
+        "scene": "detail"
+      }
+    },
+    {
+      "id": "menu-start",
+      "name": "主菜单点开张",
+      "scene": "detail",
+      "canvas_point": {
+        "x": 0.5,
+        "y": 0.651
+      },
+      "gesture": {
+        "type": "tap"
+      },
+      "expect": {
+        "region_change": {
+          "x": 0.05,
+          "y": 0.5,
+          "width": 0.9,
+          "height": 0.4,
+          "min_fraction": 0.05
+        }
+      }
+    },
+    {
+      "id": "menu-start-wait",
+      "name": "等车幕打开",
+      "scene": "detail",
+      "gesture": {
+        "type": "wait",
+        "duration_ms": 600
+      },
+      "expect": {
+        "scene": "detail"
+      }
+    },
+    {
+      "id": "detail-pump",
+      "name": "详情点萃取",
+      "scene": "detail",
+      "canvas_point": {
+        "x": 0.3,
+        "y": 0.75
+      },
+      "gesture": {
+        "type": "tap"
+      },
+      "expect": {
+        "region_change": {
+          "x": 0.05,
+          "y": 0.4,
+          "width": 0.9,
+          "height": 0.55,
+          "min_fraction": 0.005
+        }
+      }
+    },
+    {
+      "id": "feed-return-reenter",
+      "name": "回 Feed 再进详情",
+      "scene": "feed-return",
+      "canvas_point": {
+        "x": 0.5,
+        "y": 0.842
+      },
+      "gesture": {
+        "type": "tap"
+      },
+      "expect": {
+        "scene": "detail"
+      }
+    }
+  ]
+}
