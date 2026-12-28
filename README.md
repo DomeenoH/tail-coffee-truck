@@ -61,10 +61,20 @@ node tools/build_cover.mjs <字体.ttf>     # 改了封面
 
 ```sh
 douyin-interact-bridge-cli check project --json
-douyin-interact-bridge-cli pack project --out tail-coffee-truck.zip
-douyin-interact-bridge-cli preview tail-coffee-truck.zip --json --no-open \
-  --port 0 --selftest-browser auto --actions tools/selftest-actions.json
+mkdir -p dist
+douyin-interact-bridge-cli pack project --out dist/tail-coffee-truck.zip
+douyin-interact-bridge-cli preview dist/tail-coffee-truck.zip --json --no-open \
+  --port 0 --selftest-browser auto --dpr both --actions tools/selftest-actions.json \
+  --evidence dist/preview-feed >dist/preview.json 2>dist/preview.log
+douyin-interact-bridge-cli preview dist/tail-coffee-truck.zip --json --no-open \
+  --port 0 --selftest-browser auto --dpr both --scene detail \
+  --evidence dist/preview-detail >dist/detail.json 2>dist/detail.log
+node tools/verify_preview.mjs dist/preview.json dist/preview.log dist/detail.json
 ```
+
+CLI 1.3.1 的自检会快速点按。Feed 用例在同一个大按钮内交替落点，避免宿主把两下判成双击。开张后等车幕打开再点机器。
+
+核对脚本分别检查两档像素比的 12 步操作和播放请求，确认第七下触发收款，进入详情后首次萃取成功。它还会核对日志时间、画面对比和详情冷启动报告的构建来源。只跑 Feed 时可省略最后一个参数。CLI 升级若改变日志格式，需要重新核对。真机声音和振动仍要扫码体验。
 
 每个作品只能投稿一次，真机验完再投。
 

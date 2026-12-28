@@ -16,6 +16,7 @@
 6. project/src/{ambient,tail,guests,shop}.js 补日光、台侧树影、菜单招呼与店长回应，限制鸟群与烟花数量，修正缺图探头。tests/motion.test.mjs 补待机与重置。
 7. project/main.js 的 CORE_WAIT 缩至 260ms，慢图到达只重绘。project/src/skin.js 的 surface 在不透明渐变前铺实底，淡出只填一层，tests/skin.test.mjs 覆盖。tools/playtest.mjs 以首帧为采样起点，核对场景、游戏时钟和帧率下限，并覆盖慢图时的首次点按。
 8. tools/playtest.mjs 增加独立的 `--six` 全程触摸回归。空档开张，五次从实际三张候选卡中选择，检查每局继承、六局结算和重新打开后的进度。README.md 补复跑命令。未改游戏规则或存档。
+9. 抖音交付。接续 tools/selftest-actions.json 的点按调整，在同一按钮上交替落点，开张后等车幕打开。完善 tools/verify_preview.mjs 的 verifyPreview，逐档核对点按、音效、时间和画面对比，核实详情冷启动报告来自同一构建。新增 tests/preview.test.mjs，README.md 补双档复跑命令，GAME-SPEC.md 分开记录官方模拟器、模拟宿主和实机验收。未改游戏逻辑、资源和存档。
 
 ## 3. 已运行验证与真实结果
 
@@ -29,12 +30,27 @@
 6. npm test 42/42。Chrome 菜单有图及全缺图共 4/4，待机、点顾客与店长不改进度，开张后未搓不计时。OCR 核对菜单按钮和提示。
 7. npm test 43/43。Chrome 390×844、DPR 2、4 倍降速，备料和夜市各 3 次约 2 秒采样，均为 60.0 次 rAF/秒。立绘延迟 900ms，Feed 378ms 就绪，首次点按在补图前后都保留。官方 check 的渐变串色警告已消失，仍有振动和 Canvas 跨函数传递共 3 项。产物在忽略目录 .agents_tmp/output/playwright/accept-75058e1/。
 8. `npm test` 43/43，Python 换图 2/2。抖音模拟宿主 68/68，Feed 首屏 243ms，7 次单击收入 25，慢图 297ms，4 倍降速备料与夜市各 60.0 次 rAF/秒。冷启动、无快照、缺图、断网、四位特殊客人、五种天气、暂停恢复均通过。`npm run playtest -- --six` 19/19，本次随机通关 10026 分、273 根骨头，重开解锁难度 1。B 站打包 60 文件，Toy 模拟 15/15。界面字符无缺字。截图完成文字识别，图片回传仍仅有占位，未完成逐屏美术目验。证据在本地忽略目录 `.agents_tmp/output/playwright/verify-c854630/`。
+9. 2026-12-28 第 9 阶段复核。接手时本地和远端均为 `1d524e5`。本次证据在忽略目录 `.agents_tmp/output/playwright/delivery-007/`。
+
+   - 原草稿。官方 `list`、`status` 与本机 CLI 上传记录一致，移动端已是 `0.0.7`，处理成功，未投稿。没有重复上传。同版 `style-check` 明确显示「当前版本首屏样式校验通过」。
+   - 产物。上传包 3,391,656 字节，任务、版本、包大小和本机上传记录的 SHA-256 吻合。官方 `check project --json` 无错误，仍有振动和 Canvas 对象传递共 3 条警告。重新 `pack` 与上传包比对 68 个文件，仅构建时间和应用标识不同。
+   - 官方模拟器。直接对上传 ZIP 执行 README 的两条 `preview` 命令和 `node tools/verify_preview.mjs`。Feed 可玩 215ms，DPR 1、2 各 12 步，均触发七次单击收款、进详情开张萃取和返回重进。两档返回时截图文字识别均显示 25 金币。详情独立冷启动 63ms，两档无布局差异报警。故意混入旧日志按预期报「模拟器日志与报告时间不符」。
+   - 本地测试。`npm test` 47/47，Python 换图 2/2。`npm run playtest -- --six` 19/19，本次零存档连打六局 4232 分，157 根骨头，重开难度 1，已得强化进图鉴，上一轮的卡已清空。
+   - 抖音模拟宿主。`npm run playtest` 68/68。Chrome 4 倍降速备料和夜市均为 60.0 次 rAF/秒。首屏 135ms，慢图 297ms，缺图、无快照、安全区、断网、四位特殊客人与五种天气通过。断网用例出现预期的 ERR_INTERNET_DISCONNECTED。
+   - B 站。对第 8 阶段同一份本地包执行 `node tools/playtest_bili.mjs`，Toy 模拟 15/15，含游客本地存档、限流重试、榜单、桌面及无 SDK 降级。
+   - 预览。官方 `real-device-preview` 生成 0.0.7 预览码，768×768 PNG 通过本地解码，有效期至北京时间 2026-12-29 22:30:25。已生成六屏对照图 `dist/douyin-review-0.0.7.png`。看图工具和内置浏览器均只回传图片占位，尚未完成逐屏美术目验和真机扫码。
 
 ## 4. 未完成事项与下一步第一条指令
 
 先核对 `git status -sb`、`git log -3 --oneline` 与 `git ls-remote origin refs/heads/feat/xiaozhan-v1`。逐阶段验证、更新本文件、单独提交并推送原分支。
 
-第 8 阶段双端模拟回归完成。下一步完成第 9 阶段抖音交付。官方 list 和 status 已确认同名原草稿 0.0.6 未投稿。店主已允许本次更新原草稿时的首屏样式送审。先确认官方模拟器两档都真实完成一单，再复核原草稿、更新并交付预览码。
+第 9 阶段原草稿 0.0.7 处理成功，首屏样式校验已通过，未投稿。禁止重复上传、正式投稿、发布或新建作品。待店主扫码验收。
+
+真机预览图仅在本机忽略目录 `dist/douyin-preview-0.0.7.png`。过期时先用官方 list 和 status 核对唯一同名原草稿、版本和未投稿状态，确认仍为本版后只调用 real-device-preview。不要把任务标识、预览链接或二维码写入 Git。
+
+1. 用抖音扫码，Feed 点七下收 25 金币，点「帮尾巴出餐」进入详情，开张后核对咖啡和奶泡各多一份。
+2. 完整玩一局并选卡，检查控件遮挡、来回搓、切后台恢复、重开读档、声音、振动、帧率与发热。若有异常，记录机型、抖音版本、复现步骤和截图后再定向修。
+3. B 站真实登录、授权、云存储和排行榜仍待平台实测。专图由店主补，沿用 assets/art/gen/PROMPTS.md。
 
 ## 5. 关键约束与已排雷结论
 
