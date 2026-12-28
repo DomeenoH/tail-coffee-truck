@@ -163,12 +163,33 @@
       }
     },
     {
+      "id": "menu-start",
+      "name": "主菜单点开张",
+      "scene": "detail",
+      "canvas_point": {
+        "x": 0.5,
+        "y": 0.651
+      },
+      "gesture": {
+        "type": "tap"
+      },
+      "expect": {
+        "region_change": {
+          "x": 0.05,
+          "y": 0.5,
+          "width": 0.9,
+          "height": 0.4,
+          "min_fraction": 0.05
+        }
+      }
+    },
+    {
       "id": "detail-pump",
       "name": "详情点萃取",
       "scene": "detail",
       "canvas_point": {
         "x": 0.3,
-        "y": 0.86
+        "y": 0.75
       },
       "gesture": {
         "type": "tap"

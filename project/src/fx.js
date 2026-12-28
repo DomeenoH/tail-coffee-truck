@@ -28,10 +28,12 @@ export function createFx() {
     coins(x, y, tx, ty, n, onLand) {
       for (let i = 0; i < n; i++) add({ type: 'coin', x: x + (Math.random() - 0.5) * 70, y, tx, ty, size: 19, dur: 0.62, delay: i * 0.07, lift: 60 + Math.random() * 80, onLand: i === n - 1 ? onLand : null });
     },
+    // 从一处抛到另一处：递杯、出料。
+    toss(name, x, y, tx, ty, size, { dur = 0.34, lift = 90, onLand = null } = {}) { add({ type: 'toss', name, x, y, tx, ty, size, dur, lift, onLand }); },
     say(str, x, y, { size = 38, color = '#fffdf6', outline = '#5a3a2e', dur = 1.1, rise = 56, max = 0 } = {}) {
       add({ type: 'text', str, x, y, size, color, outline, dur, rise, max });
     },
-    ring(x, y) { add({ type: 'ring', x, y, size: 60, dur: 0.3 }); },
+    ring(x, y) { add({ type: 'ring', x, y, size: 40, dur: 0.26 }); },
     confetti(g) {
       const colors = ['#f08d79', '#ffd98a', '#7cc0ae', '#8cc6e0', '#f7bcd0'];
       spread(40, (i, a, b) => ({ type: 'chip', x: g.left + a * (g.right - g.left), y: g.top - 20 - b * 260, vx: (b - 0.5) * 60, vy: 240 + a * 160, size: 9 + b * 7, dur: 3.4, color: colors[i % 5], delay: b * 0.5 }));
@@ -53,7 +55,7 @@ export function createFx() {
         const fade = clamp((1 - k) * 2.5);
         const x = p.x + (p.vx || 0) * p.t;
         const y = p.y + (p.vy || 0) * p.t + (p.g || 0) * p.t * p.t * 0.5;
-        ctx.globalAlpha = p.type === 'coin' ? 1 : fade;
+        ctx.globalAlpha = p.type === 'coin' || p.type === 'toss' ? 1 : fade;
         if (p.type === 'heart') {
           const hx = x + Math.sin(p.t * 7 + p.size) * 8;
           const size = p.size * backOut(k * 4);
@@ -64,7 +66,10 @@ export function createFx() {
         else if (p.type === 'dot') ell(ctx, x, y, p.size * (0.6 + k * 0.7), p.size * (0.6 + k * 0.7), p.color);
         else if (p.type === 'ring') ell(ctx, p.x, p.y, p.size * k + 12, p.size * k + 12, null, '#fff6d8', 7 * (1 - k) + 1);
         else if (p.type === 'chip') at(ctx, x + Math.sin(p.t * 4 + p.size) * 18, y, 1, Math.cos(p.t * 9 + p.size), p.t * 3, () => { ctx.fillStyle = p.color; ctx.fillRect(-p.size, -p.size / 2, p.size * 2, p.size); });
-        else if (p.type === 'coin') {
+        else if (p.type === 'toss') {
+          const e = easeInOut(k);
+          icon(ctx, p.name, lerp(p.x, p.tx, e), lerp(p.y, p.ty, e) - Math.sin(k * Math.PI) * p.lift, p.size * (1 + Math.sin(k * Math.PI) * 0.35), 1, Math.sin(k * Math.PI * 2) * 0.35);
+        } else if (p.type === 'coin') {
           const e = easeInOut(k);
           money(ctx, lerp(p.x, p.tx, e), lerp(p.y, p.ty, e) - Math.sin(k * Math.PI) * p.lift, p.size, p.t * 14);
         } else if (p.type === 'text') {

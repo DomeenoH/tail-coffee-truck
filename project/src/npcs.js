@@ -33,8 +33,8 @@ export function npcAt(id, visit) {
 }
 
 // 这一局谁来，按 weight 抽。返回 null 就是没有。met 是见过几次。
-export function rollNpc(rand, met) {
-  if (rand() >= NPC.chance) return null;
+export function rollNpc(rand, met, sure = false) {
+  if (!sure && rand() >= NPC.chance) return null;
   const pool = Object.keys(NPCS).flatMap((id) => Array(NPCS[id].weight).fill(id));
   const id = pool[Math.floor(rand() * pool.length)];
   return npcAt(id, (met[id] || 0) + 1);

@@ -87,11 +87,11 @@ export function blit(ctx, name, x, y, w, h, [u0, v0, u1, v1] = [0, 0, 1, 1]) {
 }
 
 // 以底边中点为锚，按高度等比画。
-export function sprite(ctx, name, x, y, h, { sx = 1, sy = 1, rot = 0 } = {}) {
+export function sprite(ctx, name, x, y, h, { sx = 1, sy = 1, rot = 0, show = 1 } = {}) {
   const f = find(name);
   if (!f) return false;
   const w = (f.w * h) / f.h;
-  at(ctx, x, y, sx, sy, rot, () => blit(ctx, name, -w / 2, -h, w, h));
+  at(ctx, x, y, sx, sy, rot, () => blit(ctx, name, -w / 2, -h * show, w, h * show, [0, 0, 1, show]));
   return true;
 }
 

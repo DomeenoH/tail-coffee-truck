@@ -1,10 +1,14 @@
 // 数值试跑：不同手速的机器人各打很多轮，看每局过关率、时长和通关率。
-// 用法：node tools/balance.mjs [轮数]
+// 用法：node tools/balance.mjs [轮数] [升级比例 0-1] [难度 0-5]
 import { createDay } from '../project/src/day.js';
 import { rollNpc } from '../project/src/npcs.js';
-import { MENU, ROUNDS, STATIONS, drawOffer } from '../project/src/rules.js';
+import { UPGRADES, bonesFor, drawOffer, rollEvent, statsFor } from '../project/src/rogue.js';
+import { MENU, ROUNDS, STATIONS } from '../project/src/rules.js';
 
 const RUNS = Number(process.argv[2]) || 300;
+const GROWN = Number(process.argv[3]) || 0;
+const HARD = Number(process.argv[4]) || 0;
+const up = Object.fromEntries(Object.keys(UPGRADES).map((key) => [key, Math.round(UPGRADES[key].max * GROWN)]));
 
 export function random(seed) {
   let a = seed;
@@ -57,15 +61,17 @@ export function playDay(options, [tps, think], rand) {
 
 if (process.argv[1].endsWith('balance.mjs')) {
   for (const [label, hand] of [['慢手', [4, 0.6]], ['普通', [5.5, 0.42]], ['狂搓', [7.5, 0.3]]]) {
-    const rows = Array.from({ length: ROUNDS }, () => ({ 打到: 0, 过关: 0, 秒: 0, 备料: 0, 需要: 0, 告急: 0, 气跑: 0, 收入: 0 }));
+    const rows = Array.from({ length: ROUNDS }, () => ({ 打到: 0, 过关: 0, 秒: 0, 备料: 0, 需要: 0, 告急: 0, 气跑: 0, 收入: 0, 骨头: 0 }));
     for (let run = 0; run < RUNS; run++) {
       const rand = random(run * 97 + 5);
       const cards = [];
       let stock = {};
+      let event = null;
       for (let n = 1; n <= ROUNDS; n++) {
         const row = rows[n - 1];
         let ready = 0;
-        const day = playDay({ n, cards, stock, npc: rollNpc(rand, {}) }, hand, rand);
+        event = rollEvent(rand, n, event);
+        const day = playDay({ n, cards, stock, up, event, hard: HARD, npc: rollNpc(rand, {}, statsFor(cards).vip) }, hand, rand);
         ready = day.forecast.need.coffee + day.forecast.need.milk;
         row.打到 += 1;
         row.过关 += day.passed() ? 1 : 0;
@@ -75,9 +81,10 @@ if (process.argv[1].endsWith('balance.mjs')) {
         row.告急 += day.urgent;
         row.气跑 += day.lost;
         row.收入 += day.income;
+        row.骨头 += bonesFor(day, day.passed(), HARD);
         if (!day.passed()) break;
         stock = day.stats.keep ? { ...day.stock } : {};
-        cards.push(drawOffer(rand, cards)[0]);
+        cards.push(drawOffer(rand, cards, up.clover)[0]);
       }
     }
     console.log(label, `通关 ${((rows[ROUNDS - 1].过关 / RUNS) * 100).toFixed(0)}%`);

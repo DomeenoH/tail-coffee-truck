@@ -1,4 +1,4 @@
-// 全部玩法数字都在这里，对应 GAME-SPEC.md「数字」一节。
+// 基础玩法数字。强化卡、天气、永久升级和难度在 rogue.js。
 export const MENU = {
   americano: { name: '美式', price: 15, coffee: 1, milk: 0 },
   latte: { name: '拿铁', price: 20, coffee: 1, milk: 1 },
@@ -32,57 +32,9 @@ export const PLANS = [
 export const ROUNDS = PLANS.length;
 export const BOSS_WAIT = 26;
 
-// 强化卡只在本轮有效。tag：搓=备料，客=客人，赌=有代价或看手气。max 是一轮里最多拿几张。
-export const CARDS = {
-  quick: { tag: '搓', name: '轻磨', text: '每份料少搓 1 下', max: 2 },
-  overtime: { tag: '搓', name: '早起', text: '备料多 4 秒', max: 2 },
-  extra: { tag: '客', name: '厚脸皮', text: '每局多容忍气跑 1 位', max: 2 },
-  third: { tag: '搓', name: '买二送一', text: '每出第 3 份料，变双份', max: 1 },
-  bulk: { tag: '赌', name: '大桶装', text: '出料翻倍，但客人耐心少三成', max: 1 },
-  fresh: { tag: '搓', name: '现磨现卖', text: '出餐时现搓，效率不减半', max: 1 },
-  keep: { tag: '搓', name: '保鲜盒', text: '剩下的料带到下一局', max: 1 },
-  calm: { tag: '客', name: '余香', text: '送走一单，全场 2 秒不掉耐心', max: 1 },
-  sweet: { tag: '客', name: '先垫垫', text: '每递一杯，那位耐心回三成', max: 1 },
-  lucky: { tag: '客', name: '手滑', text: '做杯有三成机会不耗料', max: 1 },
-  blaze: { tag: '赌', name: '上头', text: '爆单时间翻倍', max: 1 },
-  helper: { tag: '搓', name: '尾巴搭手', text: '出餐时尾巴每 2 秒搓好 1 份', max: 1 },
-  greed: { tag: '赌', name: '贪心', text: '收入翻倍，但每局多来 2 位', max: 1 },
-};
-export const OFFER = 3;
-
-export function statsFor(cards = []) {
-  const count = (key) => cards.filter((card) => card === key).length;
-  const has = (key) => count(key) > 0;
-  return {
-    taps: { coffee: PUMP.taps - count('quick'), milk: PUMP.taps - count('quick') },
-    prep: PREP + 4 * count('overtime'),
-    allow: count('extra'),
-    third: has('third'),
-    yield: has('bulk') ? 2 : 1,
-    patience: has('bulk') ? 0.7 : 1,
-    latePower: has('fresh') ? 1 : PUMP.late,
-    keep: has('keep'),
-    calm: has('calm') ? 2 : 0,
-    refill: has('sweet') ? 0.3 : 0.12,
-    lucky: has('lucky') ? 0.3 : 0,
-    fever: HEAT.fever * (has('blaze') ? 2 : 1),
-    helper: has('helper') ? 2 : 0,
-    income: has('greed') ? 2 : 1,
-    guests: has('greed') ? 2 : 0,
-    tray: 4,
-  };
-}
-
-export function drawOffer(rand, cards) {
-  const pool = Object.keys(CARDS).filter((key) => cards.filter((card) => card === key).length < CARDS[key].max);
-  const offer = [];
-  while (offer.length < OFFER) offer.push(...pool.splice(Math.floor(rand() * pool.length), 1));
-  return offer;
-}
-
 // 小费看剩余耐心（最多三成）和连击（每单 +1，最多 +12）。
-export function tipFor(price, patienceRatio, combo, fever) {
-  const tip = price * 0.3 * Math.max(0, patienceRatio) + Math.min(combo, 12);
+export function tipFor(price, patienceRatio, combo, fever, chain = 1) {
+  const tip = price * 0.3 * Math.max(0, patienceRatio) + Math.min(combo, 12) * chain;
   return Math.round(tip * (fever ? HEAT.tip : 1));
 }
 

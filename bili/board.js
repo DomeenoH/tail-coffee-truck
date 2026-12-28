@@ -1,5 +1,5 @@
 // 排行榜：一轮结束提交一次总收入，打开面板时才读榜，不轮询。
-import { CARDS } from '../project/src/rules.js';
+import { CARDS } from '../project/src/rogue.js';
 
 const BOARD = 1;
 const LIMIT = 50;

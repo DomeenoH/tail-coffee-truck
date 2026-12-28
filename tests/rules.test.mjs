@@ -3,8 +3,9 @@ import test from 'node:test';
 import { parseSave } from '../project/src/archive.js';
 import { createDay } from '../project/src/day.js';
 import { NPC, NPCS, npcAt, rollNpc } from '../project/src/npcs.js';
-import { CARDS, HEAT, OFFER, PLANS, PREP, PUMP, ROUNDS, drawOffer, makeOrders, statsFor } from '../project/src/rules.js';
-import { freshRun, meet, pickCard, session, settle, takeFeedGift } from '../project/src/session.js';
+import { CARDS, COMBOS, EVENTS, HARD, OFFER, UPGRADES, combosOf, drawOffer, priceOf, rollEvent, statsFor } from '../project/src/rogue.js';
+import { HEAT, PLANS, PREP, PUMP, ROUNDS, makeOrders } from '../project/src/rules.js';
+import { buyUpgrade, freshRun, meet, pickCard, reroll, session, settle, startRun, takeFeedGift } from '../project/src/session.js';
 import { playDay, random } from '../tools/balance.mjs';
 
 const item = (kind) => ({ kind, done: false });
@@ -194,7 +195,7 @@ test('强化卡效果：第 3 份变双份、余香停耐心、贪心翻倍收�
 
 test('一轮流程：过关选卡进下一局，没过回第 1 局，通关记一次', () => {
   session.save.run = freshRun();
-  const day = { income: 100, stock: { coffee: 3, milk: 1 }, stats: { keep: false }, passed: () => true };
+  const day = { n: 1, treats: 0, income: 100, stock: { coffee: 3, milk: 1 }, stats: { keep: false, interest: 0 }, passed: () => true };
   assert.equal(settle(day, random(1)).kind, 'next');
   const { offer } = session.save.run;
   assert.equal(offer.length, OFFER);
@@ -202,7 +203,7 @@ test('一轮流程：过关选卡进下一局，没过回第 1 局，通关记�
   assert.ok(pickCard(offer[0]));
   assert.deepEqual([session.save.run.round, session.save.run.cards, session.save.run.offer], [2, [offer[0]], null]);
   assert.equal(session.save.run.stock.coffee, 0);
-  settle({ ...day, stats: { keep: true } }, random(1));
+  settle({ ...day, stats: { keep: true, interest: 0 } }, random(1));
   assert.equal(session.save.run.stock.coffee, 3);
   assert.equal(settle({ ...day, passed: () => false }).kind, 'lose');
   assert.deepEqual(session.save.run, freshRun());
@@ -301,4 +302,139 @@ test('老存档没有见面次数也能读，乱写的不收', () => {
   assert.deepEqual(parseSave(JSON.stringify({ ...old, met: { ruilin: 2 } })).met, { ruilin: 2 });
   assert.throws(() => parseSave(JSON.stringify({ ...old, met: { someone: 1 } })));
   assert.throws(() => parseSave(JSON.stringify({ ...old, met: { ruilin: -1 } })));
+});
+
+// 直接递出一单，返回这一局。
+function sell(options, kind = 'latte', extra = {}) {
+  const { day } = serving(options);
+  day.seat({ items: [item(kind)], ...extra });
+  run(day, 0.6);
+  day.tray[0] = { id: 1, kind };
+  day.serve(0);
+  return day;
+}
+
+test('每个组合都有用，凑不齐不触发', () => {
+  for (const [key, { need }] of Object.entries(COMBOS)) {
+    assert.deepEqual(combosOf(need), [key]);
+    assert.deepEqual(combosOf(need.slice(0, 1)), []);
+    const { combos, ...both } = statsFor(need);
+    // 去掉组合后，两张卡各自的效果拼不出这个结果。
+    const [a, b] = need.map((card) => statsFor([card]));
+    assert.ok(Object.keys(both).some((k) => JSON.stringify(both[k]) !== JSON.stringify(a[k]) && JSON.stringify(both[k]) !== JSON.stringify(b[k])), key);
+  }
+});
+
+test('永久升级每一级都有用，买到满级为止，骨头不够买不了', () => {
+  const plain = ['shuffle', 'clover', 'gift'];
+  for (const [key, { max }] of Object.entries(UPGRADES)) {
+    for (let k = 1; k <= max && !plain.includes(key); k++) assert.notDeepEqual(statsFor([], { up: { [key]: k } }), statsFor([], { up: { [key]: k - 1 } }), key);
+    session.save.up = {};
+    session.save.bones = 0;
+    assert.equal(buyUpgrade(key), false);
+    session.save.bones = 9999;
+    for (let k = 0; k < max; k++) assert.ok(buyUpgrade(key));
+    assert.equal(priceOf(session.save.up, key), null);
+    assert.equal(buyUpgrade(key), false);
+  }
+  session.save.up = {};
+});
+
+test('洗牌、见面礼从主菜单开张时生效', () => {
+  session.save.run = freshRun();
+  session.save.up = { shuffle: 1, gift: 1 };
+  startRun(0, random(2));
+  const { run: now } = session.save;
+  assert.deepEqual([now.on, now.cards.length, now.rolls], [true, 1, 1]);
+  assert.equal(CARDS[now.cards[0]].rare, 0);
+  assert.ok(session.save.seen.includes(now.cards[0]));
+  assert.equal(reroll(), false);
+  now.offer = ['quick', 'keep', 'extra'];
+  assert.ok(reroll(random(5)));
+  assert.equal(now.offer.length, OFFER);
+  assert.equal(reroll(), false);
+  session.save.up = {};
+});
+
+test('骨头：输了也给，难度越高给得越多；通关解锁下一级难度', () => {
+  const day = { n: ROUNDS, treats: 1, income: 200, stock: {}, stats: { keep: false, interest: 0.1 }, passed: () => true };
+  session.save.hard = 0;
+  session.save.bones = 0;
+  session.save.run = { ...freshRun(), round: ROUNDS, on: true };
+  const won = settle(day);
+  assert.deepEqual([won.kind, won.unlocked, session.save.hard, won.score], ['win', true, 1, 220]);
+  assert.equal(session.save.bones, won.bones);
+  session.save.run = { ...freshRun(), on: true };
+  const lost = settle({ ...day, n: 1, treats: 0, income: 0, passed: () => false });
+  assert.ok(lost.bones > 0 && lost.bones < won.bones);
+  startRun(HARD.max);
+  assert.equal(session.save.run.hard, 1);
+  const easy = statsFor([], { hard: 0 });
+  const tough = statsFor([], { hard: HARD.max });
+  assert.ok(tough.patience < easy.patience && tough.income > easy.income && tough.guests > easy.guests);
+});
+
+test('天气第 2 局才有，不连着两局一样，效果都生效', () => {
+  const rand = random(4);
+  assert.equal(rollEvent(rand, 1), null);
+  for (let i = 0; i < 300; i++) assert.notEqual(rollEvent(rand, 2, 'rain'), 'rain');
+  assert.ok(Array.from({ length: 200 }, () => rollEvent(rand, 2)).every((key) => key !== 'night'));
+  for (const key of Object.keys(EVENTS)) assert.notDeepEqual(statsFor([], { event: key }), statsFor([]), key);
+  assert.ok(sell({ event: 'snow' }, 'cocoa').income > sell({}, 'cocoa').income);
+});
+
+test('新卡：孤注一掷、飞杯、双响、冰点、火种、贵客、超新星', () => {
+  const allin = setup({ cards: ['allin', 'extra'] }).day;
+  assert.equal(allin.allow, 0);
+  const auto = serving({ cards: ['auto'] }).day;
+  auto.seat({ items: [item('latte')] });
+  auto.stock = { coffee: 1, milk: 1 };
+  auto.make('latte');
+  run(auto, 1);
+  assert.equal(auto.served, 1);
+  const twin = serving({ cards: ['twin'], rand: () => 0.1 }).day;
+  twin.stock = { coffee: 1, milk: 0 };
+  twin.make('americano');
+  assert.deepEqual([twin.tray.filter(Boolean).length, twin.stock.coffee], [2, 0]);
+  const frost = serving({ cards: ['frost'] }).day;
+  frost.seat({ items: [item('latte')] });
+  frost.fever = 3;
+  run(frost, 2);
+  assert.equal(frost.customers[0].patience, frost.customers[0].max);
+  assert.ok(sell({ cards: ['spark'] }).heat > 0.09);
+  const guest = { npc: npcAt('xingsui', 1) };
+  assert.equal(sell({ cards: ['vip'] }, 'latte', guest).income, sell({}, 'latte', guest).income * 3);
+  const nova = setup({ cards: ['blaze', 'overheat'] }).day;
+  nova.heat = 0.999;
+  nova.pump('coffee');
+  assert.deepEqual([nova.stock.coffee, nova.stock.milk], [3, 3]);
+});
+
+test('安全带：第一次气跑连击不断，第二次才断', () => {
+  const { day } = serving({ up: { belt: 1 } });
+  for (const left of [6, 0]) {
+    day.combo = 6;
+    day.seat({ items: [item('latte')] });
+    run(day, 0.6);
+    day.customers.find((c) => c.state === 'wait').patience = 0.001;
+    run(day, 0.1);
+    assert.equal(day.combo, left);
+    run(day, 1.2);
+  }
+});
+
+test('老存档补齐新字段；存满也不超过 B 站 1024 字节', () => {
+  const old = { v: 3, run: { round: 3, cards: ['quick'], stock: { coffee: 0, milk: 0 }, score: 5, offer: null }, best: { round: 2, score: 9, wins: 0 } };
+  const got = parseSave(JSON.stringify(old));
+  assert.deepEqual([got.run.on, got.run.hard, got.bones, got.hard, got.seen], [true, 0, 0, 0, []]);
+  assert.equal(parseSave(JSON.stringify({ ...old, run: { ...old.run, round: 1 } })).run.on, false);
+  for (const bad of [{ bones: -1 }, { hard: 9 }, { up: { grinder: 9 } }, { up: { none: 1 } }, { seen: ['none'] }]) assert.throws(() => parseSave(JSON.stringify({ ...old, ...bad })));
+  const keys = Object.keys(CARDS);
+  const full = {
+    v: 3, run: { ...freshRun(), round: 6, cards: keys.slice(0, 7), offer: keys.slice(7, 10), stock: { coffee: 99, milk: 99 }, score: 999999, event: 'bloom', hard: 5, rolls: 3, on: true },
+    best: { round: 6, score: 999999, wins: 999 }, met: Object.fromEntries(Object.keys(NPCS).map((id) => [id, 999])), bones: 99999, hard: 5, seen: keys,
+    up: Object.fromEntries(Object.entries(UPGRADES).map(([key, { max }]) => [key, max])),
+  };
+  assert.deepEqual(parseSave(JSON.stringify(full)).seen, keys);
+  assert.ok(Buffer.byteLength(JSON.stringify(full)) < 1024, String(Buffer.byteLength(JSON.stringify(full))));
 });

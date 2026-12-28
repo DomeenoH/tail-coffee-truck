@@ -63,7 +63,8 @@ function sdk({ login, app, busy, store }) {
 }
 
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || '/usr/bin/chromium', args: ['--no-sandbox', '--autoplay-policy=no-user-gesture-required'] });
-const PLANS = { w: 548, h: 1262 };
+const PLANS = { w: 548, h: 1202 };
+const RANK = [182, 989];
 
 async function open({ w = 390, h = 844, login = true, app = false, busy = 0, store = {}, mock = true, touch = true, local = null }) {
   const context = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, hasTouch: touch, isMobile: touch });
@@ -101,6 +102,8 @@ const status = (p) => p.page.evaluate(() => [...document.querySelectorAll('.boar
 
 // 搓一下就不管了：气跑超过两位，打烊，自动提交这一轮的分。
 async function lose(p) {
+  await p.tap(0, 826);
+  await p.page.waitForTimeout(1100);
   await p.tap(-130, 1000);
   await p.page.waitForFunction(() => MOCK.calls.includes('submit'), null, { timeout: 90000 });
   await p.page.waitForTimeout(1700);
@@ -109,7 +112,7 @@ async function lose(p) {
 const main = await open({ store: { save: save(3, ['quick', 'keep'], 640) } });
 check('子目录下打开，首屏就绪', main.readyMs < 1500, `${main.readyMs}ms`);
 await main.shot('start');
-await main.tap(209, 138);
+await main.tap(...RANK);
 await main.page.waitForTimeout(200);
 await main.shot('board-before');
 check('没开始时能看榜', (await status(main)).includes('我还没上榜，共 5 人'), JSON.stringify(await status(main)));
@@ -119,7 +122,9 @@ await main.shot('end');
 const got = await main.page.evaluate(() => MOCK.mine);
 check('打烊后提交这一轮的总收入', got && got.score === 640 && got.scoreNote.startsWith('第 3 局'), JSON.stringify(got));
 check('一轮只提交一次', (await main.calls()).filter((c) => c === 'submit').length === 1);
-await main.tap(166, 1144);
+await main.tap(172, 1144);
+await main.page.waitForTimeout(1300);
+await main.tap(...RANK);
 await main.page.waitForTimeout(200);
 await main.shot('board-after');
 check('榜上看得到自己', (await status(main)).some((s) => s.startsWith('我：第 6 名，640 分')), JSON.stringify(await status(main)));
@@ -130,7 +135,7 @@ await main.page.click('.tab:nth-child(1)');
 await main.page.waitForTimeout(150);
 check('切换榜单用缓存，不重复读', (await main.calls()).length === reads + 2);
 await main.page.click('.close');
-await main.tap(-104, 1144);
+await main.tap(0, 826);
 await main.page.waitForTimeout(3600);
 check('再来一轮，进度进云存档', JSON.parse(await main.page.evaluate(() => MOCK.store.save)).run.round === 1);
 check('全程无报错、无外链', main.errors.length + main.outside.length === 0, [...main.errors, ...main.outside].slice(0, 3).join(' | '));
@@ -139,7 +144,9 @@ await main.context.close();
 const guest = await open({ login: false, local: save(3, [], 320) });
 await lose(guest);
 await guest.shot('end-guest');
-await guest.tap(166, 1144);
+await guest.tap(172, 1144);
+await guest.page.waitForTimeout(1300);
+await guest.tap(...RANK);
 await guest.page.waitForTimeout(200);
 await guest.shot('board-guest');
 const told = await status(guest);
@@ -160,6 +167,9 @@ check('B 站 App 安全区', app.errors.length === 0, app.errors[0] || '');
 await app.context.close();
 
 const desk = await open({ w: 1440, h: 900, touch: false });
+await desk.shot('desktop-menu');
+await desk.tap(0, 826);
+await desk.page.waitForTimeout(1200);
 await desk.tap(-130, 1000);
 await desk.page.waitForTimeout(500);
 await desk.shot('desktop');
@@ -167,7 +177,7 @@ check('桌面宽屏用鼠标能玩', desk.errors.length === 0, desk.errors[0] ||
 await desk.context.close();
 
 const bare = await open({ mock: false });
-await bare.tap(209, 138);
+await bare.tap(...RANK);
 await bare.page.waitForTimeout(300);
 await bare.shot('no-sdk');
 check('SDK 没加载到也能玩', (await status(bare))[0] === '这里连不上排行榜，请在 B 站里打开', JSON.stringify(await status(bare)));

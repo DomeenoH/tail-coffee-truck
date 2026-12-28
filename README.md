@@ -1,14 +1,18 @@
 # 尾巴咖啡车
 
-狂搓出餐游戏，抖音小站和 B 站 Toy 各一版。先搓料，再开门，过关挑强化，一轮六局。
+狂搓出餐游戏，抖音小站和 B 站 Toy 各一版。先搓料，再开门，过关挑强化，一轮六局；打烊拿骨头买永久升级。
 
-![备料、出餐、大胃王、选强化](docs/preview.jpg)
+![主菜单、备料、夜市出餐、选强化](docs/preview.jpg)
 
 ## 怎么玩
 
+从主菜单开张：
+
 1. 备料：看预告，连点或来回搓两台机器，12 秒内攒料。
 2. 出餐：点饮品做一杯，点杯子递给最急的客人。
-3. 结算：过关挑一张强化卡，直接开下一局。
+3. 结算：过关挑一张强化卡，直接开下一局。有些卡两张能凑成组合。
+
+第 2 局起会变天气，规则跟着变。打烊后用骨头买永久升级，通关能解锁更高难度。
 
 一局最多气跑 2 位，超了就从第 1 局重来。第 6 局有大胃王。
 偶尔会来有名字的熟客：时闲、星遂、雪碧澄、瑞凛。瑞凛怕生，多见几次就熟了。
@@ -21,7 +25,10 @@ project/            小站工程，打包的就是它
   main.js           画布、安全区、生命周期、首屏就绪
   scenes/           Feed 和详情
   src/platform.js   抖音的宿主能力；B 站版换成 bili/platform.js
-  src/rules.js      所有玩法数字，调手感改这里
+  src/rules.js      基础玩法数字，调手感改这里
+  src/rogue.js      强化卡、组合、天气、永久升级、难度
+  src/menu.js       主菜单、升级页、图鉴；glyphs.js 画图标
+  src/ambient.js    天气、飞鸟、热气，和乱点时的小回应
   src/day.js        一局三段的模拟，不碰画面
   src/shop.js       把发生的事变成画面、声音和震动
   src/bench.js      台面和点按区域
@@ -43,7 +50,7 @@ tests/              规则单测
 
 ```sh
 npm test                                  # 规则单测
-node tools/balance.mjs                    # 三种手速各打很多轮
+node tools/balance.mjs 300 0.5 2          # 试跑：轮数、升级比例、难度
 npm i --no-save playwright-core && npm run playtest
 python3 tools/build_art.py                # 换了 assets/art 里的图
 python3 tools/build_font.py <字体.ttf>    # 改了文案，不跑会缺字

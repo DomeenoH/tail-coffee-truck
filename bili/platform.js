@@ -46,6 +46,7 @@ function local(action) {
 
 export const platform = {
   edge: { feed: 0, detail: 0 },
+  corner: 0,
   createBoard: () => createBoard(toy),
   viewport,
   refreshSafeArea: snapshot,

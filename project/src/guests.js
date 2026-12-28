@@ -3,10 +3,10 @@ import { drawAnimal } from './animals.js';
 import { hasArt, sprite } from './art.js';
 import { box, ell, INK, shape, text, textWidth, wave } from './draw.js';
 
-const SIZE = 198;
+const SIZE = 240;
 // 腰部切口比台面低这么多。
 const SINK = 8;
-const BOSS = { size: 1.3, sink: 30 };
+const BOSS = { size: 1.12, sink: 22 };
 const STAND_IN = {
   'guest-cat': 'cat', 'guest-cat-cow': 'panda', 'guest-cat-blue': 'capy', 'guest-dog-shiba': 'fox', 'guest-dog-collie': 'panda',
   'guest-dog-corgi': 'hamster', 'guest-dragon-teal': 'frog', 'guest-dragon-red': 'fox', 'guest-dragon-cream': 'rabbit',
@@ -24,7 +24,7 @@ function drawSweat(ctx, x, y, k, a) {
   ctx.globalAlpha = 1;
 }
 
-// lift：走路时离地多高。o: { t, mood, blink }
+// lift：走路时离地多高。o: { t, mood, blink, down }，down 是往柜台下面缩多少
 export function drawGuest(ctx, g, c, x, lift, o) {
   const { t, mood } = o;
   const boss = c.boss ? BOSS : { size: 1, sink: SINK };
@@ -36,7 +36,7 @@ export function drawGuest(ctx, g, c, x, lift, o) {
   const friendly = c.npc && c.npc.warm && mood === 'calm';
   const hop = mood === 'happy' && !shy ? Math.abs(wave(t, 9)) * 14 : friendly ? Math.abs(wave(t, 5)) * 9 : 0;
   // 怕生的缩在台面后面，还有点抖。
-  const y = g.counter + boss.sink + (shy ? 14 : 0);
+  const y = g.counter + boss.sink + (shy ? 14 : 0) + (o.down || 0);
   const shake = mood === 'angry' ? wave(t, 46) * 3 : shy ? wave(t, 30) * 1.2 : 0;
   const k = g.animal * boss.size;
   // 蹦和走路都用拉长来表现，脚下不离台面，切口才不会露出来。
@@ -47,12 +47,9 @@ export function drawGuest(ctx, g, c, x, lift, o) {
 
 // 名字牌立在台面前沿，不挡脸也不挡气泡。
 export function drawPlate(ctx, g, c, x) {
-  const { name, tag } = c.npc;
+  const { name } = c.npc;
   const y = (g.counter + g.front) / 2;
-  const nameW = textWidth(ctx, name, 26);
-  const tagW = tag ? textWidth(ctx, tag, 20) + 8 : 0;
-  const w = nameW + tagW + 22;
+  const w = textWidth(ctx, name, 26) + 26;
   box(ctx, x - w / 2, y - 20, w, 40, 14, '#fff6e2', INK, 5);
-  text(ctx, name, x - w / 2 + 11, y + 1, 26, '#c9502f', { align: 'left' });
-  if (tag) text(ctx, tag, x + w / 2 - 11, y + 2, 20, '#8a6350', { align: 'right' });
+  text(ctx, name, x, y + 1, 26, '#c9502f');
 }

@@ -62,8 +62,7 @@ function drawKeys(ctx, rects, day, t, a) {
       box(ctx, r.x, r.y + 8, r.w, r.h - 8, 20, ready ? '#b4553f' : '#9b8b80', INK, 5);
       box(ctx, r.x, r.y + drop, r.w, r.h - 10, 20, ready ? '#ffb457' : '#d8cbbd', INK, 5);
     }
-    itemIcon(ctx, { kind: r.kind }, cx, r.y + drop + r.h * 0.36, 0.84);
-    text(ctx, need.name, cx, r.y + drop + r.h * 0.76, 27, '#fffdf6', { outline: INK, width: 7, max: r.w - 10 });
+    itemIcon(ctx, { kind: r.kind }, cx, r.y + drop + r.h * 0.45, 1.16);
   }
 }
 
@@ -104,8 +103,8 @@ function drawMachine(ctx, station, day, press, room, tall) {
 }
 
 const SKIN = {
-  coffee: { panel: 'red', icon: 'beans', face: '#e2604f', side: '#a93c31', fill: '#6b3d26', name: '咖啡', unit: '#6b3d26' },
-  milk: { panel: 'blue', icon: 'foam', face: '#4fa3c7', side: '#2f7596', fill: '#fff7ea', name: '奶泡', unit: '#fff7ea' },
+  coffee: { panel: 'red', icon: 'beans', face: '#e2604f', side: '#a93c31', fill: '#6b3d26', unit: '#6b3d26' },
+  milk: { panel: 'blue', icon: 'foam', face: '#4fa3c7', side: '#2f7596', fill: '#fff7ea', unit: '#fff7ea' },
 };
 
 function drawPump(ctx, r, day, t, a) {
@@ -124,33 +123,24 @@ function drawPump(ctx, r, day, t, a) {
       box(ctx, x, y + 8, r.w, r.h - 8, 28, skin.side, INK, 6);
       box(ctx, x, y, r.w, r.h - 12, 28, skin.face, INK, 6);
     }
-    const barH = small ? 26 : 34;
-    const barY = small ? y + 12 : -100;
+    const wide = !small && !prep;
+    const barH = small ? 26 : wide ? 26 : 34;
+    const barY = small ? y + 12 : wide ? -44 : -100;
     if (!small) {
-      const art = barY - y - 24;
-      at(ctx, 0, barY - 10, 1 + press * 0.1, 1 - press * 0.12, press ? wave(t, 70) * 0.05 : 0, () => {
-        if (drawMachine(ctx, r.station, day, press, r.w - 56, art)) return;
-        if (r.station === 'coffee') brewer(ctx, Math.min(art, r.w - 40) / 122);
-        else jug(ctx, Math.min(art, r.w - 40) / 122, ratio);
+      const tall = barY - y - 24;
+      at(ctx, wide ? x + r.w * 0.34 : 0, barY - 10, 1 + press * 0.1, 1 - press * 0.12, press ? wave(t, 70) * 0.05 : 0, () => {
+        if (drawMachine(ctx, r.station, day, press, wide ? r.w * 0.6 : r.w - 56, tall)) return;
+        const s = Math.min(tall, r.w * (wide ? 0.56 : 0.84)) / 122;
+        if (r.station === 'coffee') brewer(ctx, s); else jug(ctx, s, ratio);
       });
     }
     box(ctx, x + 20, barY, r.w - 40, barH, 12, '#3f2c28', INK, 5);
     if (ratio > 0.02) box(ctx, x + 25, barY + 5, Math.max(14, (r.w - 50) * ratio), barH - 10, 8, skin.fill);
     // 库存：大数字，出餐时一眼看还剩几份
-    const by = small ? y + 66 : -40;
-    if (!icon(ctx, skin.icon, x + (small ? 36 : 52), by, small ? 44 : 60)) ell(ctx, x + (small ? 34 : 50), by, small ? 20 : 27, small ? 20 : 27, skin.unit, INK, 5);
-    text(ctx, `×${stock}`, x + (small ? 62 : 86), by + 1, small ? 36 : 52, stock ? '#fffdf6' : '#ffd0c4', { align: 'left', outline: INK, width: 9, max: r.w - (small ? 126 : 176) });
-    text(ctx, skin.name, -x - 20, by + 1, small ? 24 : 32, '#fffdf6', { align: 'right', outline: INK, width: 7 });
-    // 备料时搓好的料堆在机器上方，看着它变多
-    if (prep) {
-      for (let i = 0; i < Math.min(stock, 18); i++) {
-        const pop = i === stock - 1 ? 1 + press * 0.3 : 1;
-        const px = x + 40 + (i % 6) * ((r.w - 80) / 5);
-        const py = y + 40 + Math.floor(i / 6) * 32;
-        if (!icon(ctx, skin.icon, px, py, 38 * pop)) ell(ctx, px, py, 14 * pop, 14 * pop, skin.unit, INK, 4);
-      }
-    }
-    if (prep && !day.started && !stock) text(ctx, '狂搓！', 0, y + 34, 44, '#ffe37a', { outline: INK, width: 11 });
+    const [ix, iy, tx, ty] = small ? [-34, y + 66, -4, y + 67] : wide ? [r.w * 0.27, y + (barY - y) * 0.3, r.w * 0.27, y + (barY - y) * 0.68] : [-46, -40, -6, -39];
+    const size = (small ? 46 : 64) * (1 + press * 0.12);
+    if (!icon(ctx, skin.icon, ix, iy, size)) ell(ctx, ix, iy, size * 0.42, size * 0.42, skin.unit, INK, 5);
+    text(ctx, `×${stock}`, tx, ty, small ? 36 : 52, stock ? '#fffdf6' : '#ffd0c4', { align: wide ? 'center' : 'left', outline: INK, width: 9, max: wide ? r.w * 0.34 : r.w / 2 - 14 });
   });
 }
 

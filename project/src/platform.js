@@ -3,6 +3,8 @@
 export const platform = {
   // 详情右侧这么宽留给抖音的手势和按钮。
   edge: { feed: 0, detail: 44 },
+  // 详情右下角是抖音的音乐开关，避让区里没有报，自己留出这么大一块。
+  corner: 56,
   createBoard: null,
   viewport: () => ({ width: window.innerWidth, height: window.innerHeight }),
   refreshSafeArea: () => dy.refreshSafeArea(),

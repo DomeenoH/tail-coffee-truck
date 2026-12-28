@@ -35,7 +35,7 @@ export function createScene(app) {
   function drawMain(ctx) {
     const r = main();
     const h = shop.day.hint();
-    const label = !h ? '下一位！' : h.act === 'pump' ? STATION[h.station] : h.act === 'make' ? `做${MENU[h.kind].name}！` : '递出去！';
+    const label = !h ? '下一位' : h.act === 'pump' ? STATION[h.station] : h.act === 'make' ? `做${MENU[h.kind].name}` : '递出去';
     const s = 1 + wave(t, 8) * 0.02;
     at(ctx, 0, r.y + r.h / 2, s, s, 0, () => {
       if (!panel(ctx, 'button', -r.w / 2, -r.h / 2 + pushed * 5, r.w, r.h, 40, 0.8)) {
@@ -67,7 +67,6 @@ export function createScene(app) {
       // 首屏顾客已经站好，不等入场动画。
       session.feedDay.customers.forEach((c) => { c.state = 'wait'; });
       shop.open(session.feedDay);
-      shop.say('忙疯了，快帮我！', 3);
     },
     unmount() { press = null; },
     tick(dt) { t += dt; pushed = Math.max(0, pushed - dt * 7); shop.tick(dt); },

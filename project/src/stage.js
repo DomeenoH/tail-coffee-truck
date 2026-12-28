@@ -1,11 +1,11 @@
 // 布局和静态背景。内容坐标：x=0 是屏幕中轴，y=0 是可用区顶边；背景会铺到整个视口。
 import { blit, hasArt, sizeOf } from './art.js';
-import { INK, box, ell, fluff, line, paw, shape, text } from './draw.js';
+import { INK, box, ell, fluff, line, shape } from './draw.js';
 import { platform } from './platform.js';
 
 export const PLANS = {
-  feed: { w: 440, h: 1112, awning: 72, tail: 262, sill: 316, bubble: 332, bubbleH: 112, bubbleW: 138, head: 522, animal: 0.88, counter: 604, front: 656, trayY: 668, trayH: 84, machY: 764, machH: 108, buttons: 884 },
-  detail: { w: 548, h: 1262, awning: 176, tail: 268, sill: 424, bubble: 432, bubbleH: 112, bubbleW: 174, head: 618, animal: 1, counter: 704, front: 756, trayY: 768, trayH: 100, keyY: 882, keyH: 104, heatY: 996, machY: 1024, machH: 234 },
+  feed: { w: 440, h: 1112, awning: 72, van: 629, tail: 206, sill: 316, bubble: 318, bubbleH: 112, bubbleW: 138, head: 522, animal: 0.88, counter: 604, front: 656, trayY: 668, trayH: 84, machY: 764, machH: 108, buttons: 884 },
+  detail: { w: 548, h: 1202, awning: 136, van: 676, tail: 216, sill: 384, bubble: 376, bubbleH: 112, bubbleW: 174, head: 604, animal: 1, counter: 690, front: 736, trayY: 744, trayH: 98, keyY: 850, keyH: 98, heatY: 960, machY: 992, machH: 210 },
 };
 
 // 从宿主快照里找一块左右对称、避开所有原生控件、能把内容放得最大的矩形（逻辑像素）。
@@ -18,7 +18,9 @@ export function safeBox(width, height, snapshot, scene) {
     const side = detail ? 0.12 : 0.2;
     return { half: cx - width * side, top: height * 0.15, bottom: height * (detail ? 0.9 : 0.75) };
   }
-  const { safeArea, avoidAreas } = snapshot;
+  const { safeArea } = snapshot;
+  const avoidAreas = [...snapshot.avoidAreas];
+  if (detail && platform.corner) avoidAreas.push({ left: width - platform.corner, right: width, top: safeArea.bottom - platform.corner, bottom: safeArea.bottom });
   const edge = Math.max(8, platform.edge[scene]);
   let r = {
     half: Math.min(cx - Math.max(safeArea.left, edge), Math.min(safeArea.right, width - edge) - cx),
@@ -104,9 +106,6 @@ function truck(ctx, g) {
   box(ctx, -half, top, half * 2, floor - top - 26, 44, '#a35a3c', INK, 6);
   shape(ctx, [[-half + 3, g.sill + 60], [half - 3, g.sill + 60], [half - 3, floor - 66], [half - 4, floor - 30, half - 42, floor - 29], [-half + 42, floor - 29], [-half + 4, floor - 30, -half + 3, floor - 66]], '#fdeeda');
   cream(ctx, -half + 3, half - 3, g.sill + 60);
-  // 招牌
-  box(ctx, -128, top - 34, 256, 58, 20, '#5f3013', INK, 6);
-  paw(ctx, -98, top - 5, 15, '#ffd98a');
   // 窗洞和屋里
   const ww = g.w - 36;
   box(ctx, -ww / 2, g.awning + 16, ww, g.sill - g.awning - 8, 22, '#8a5a45', INK, 6);
@@ -158,13 +157,13 @@ function sill(ctx, g) {
   line(ctx, [[-ww / 2 + 16, g.sill - 3], [ww / 2 - 16, g.sill - 3]], '#f7d3a1', 5);
 }
 
-export function counter(ctx, g) {
+// cover：柜身往下补多少，要盖住顾客垂到台面以下的部分。
+export function counter(ctx, g, cover = 60) {
   const width = g.right - g.left + 40;
   const x = g.left - 20;
   const { front } = g;
   if (hasArt('counter')) {
     // 柜身已经画进背景，这里只补最上面一条，盖住顾客垂下来的部分。抖音容器不支持 clip。
-    const cover = 60;
     const body = g.bottom - front + 20;
     blit(ctx, 'counter', x, front, width, cover, [0, BOARD, 1, BOARD + ((1 - BOARD) * cover) / body]);
     blit(ctx, 'counter', x, g.counter, width, front - g.counter, [0, 0, 1, BOARD]);
@@ -194,22 +193,14 @@ const VAN = { lip: 0.6, left: 0.14, right: 0.86, foot: 0.7 };
 // 地板前沿对准窗台那条线，店长站的位置就不用变。
 function vanRect(g) {
   const f = sizeOf('truck');
-  const w = g.tail * 2.4;
+  const w = g.van;
   const h = (w * f.h) / f.w;
   return { x: -w / 2, y: g.sill - VAN.lip * h, w, h };
 }
 
-function sign(ctx, g) {
-  const y = g.awning - 39;
-  box(ctx, -128, y - 29, 256, 58, 20, '#5f3013', INK, 6);
-  paw(ctx, -98, y, 15, '#ffd98a');
-  text(ctx, '尾巴咖啡车', 14, y, 36, '#fff6e0');
-}
-
 // 店长身后的车。
 export function truckBack(ctx, g, t) {
-  if (!hasArt('truck')) { lights(ctx, g, t); awning(ctx, g); return; }
-  sign(ctx, g);
+  if (!hasArt('truck')) { lights(ctx, g, t); awning(ctx, g); }
 }
 
 // 盖住店长腿的那截车身。
@@ -239,8 +230,6 @@ function scenery(ctx, g) {
 }
 
 function lights(ctx, g, t) {
-  // 店名每帧画：背景只画一次，那时包内字体可能还没生效。
-  text(ctx, '尾巴咖啡车', 14, g.awning - 39, 36, '#fff6e0');
   const half = g.w / 2 + 40;
   const y = g.awning - 34;
   for (const side of [-1, 1]) {

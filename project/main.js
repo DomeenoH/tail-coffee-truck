@@ -1,5 +1,6 @@
 // 入口：画布、安全区、生命周期、首屏就绪、主循环。玩法在 scenes/ 和 src/。
 import { createScene as createFeed } from './scenes/feed.js';
+import { paintSky } from './src/ambient.js';
 import { loadCore, loadLater } from './src/art.js';
 import { loadSave, writeSave } from './src/archive.js';
 import { setFont } from './src/draw.js';
@@ -39,6 +40,7 @@ let visible = false;
 let snapshot = null;
 let layout = null;
 let layoutKey = '';
+let sky = null;
 let frame = null;
 let last = 0;
 let reported = false;
@@ -58,11 +60,18 @@ function relayout() {
   }
   layout = makeLayout(width, height, dpr, snapshot, current);
   scenes[current].shop.setLayout(layout);
+  paintBack();
+}
+
+function paintBack() {
+  sky = scenes[current].shop.sky;
   back.setTransform(layout.k, 0, 0, layout.k, layout.ox, layout.oy);
   backdrop(back, layout);
+  paintSky(back, layout, sky);
 }
 
 function draw() {
+  if (scenes[current].shop.sky !== sky) paintBack();
   const [dx, dy] = scenes[current].shop.shake();
   ctx.setTransform(1, 0, 0, 1, dx * layout.k, dy * layout.k);
   ctx.drawImage(backCanvas, 0, 0);

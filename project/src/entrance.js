@@ -5,7 +5,7 @@ import { at, backOut, clamp, ell, lerp, shape, text, wave } from './draw.js';
 export const ENTRANCE = 1.3;
 const SNAP = 0.16;
 const TILT = 0.1;
-const MID = 275;
+const MID = 238;
 const HALF = 130;
 const BLACK = '#17110f';
 const LOOK = {
@@ -63,7 +63,6 @@ export function drawEntrance(ctx, g, npc, age, t) {
   drawName(ctx, npc.name, look, g, age);
   at(ctx, g.w * 0.23, y(g.w * 0.23, -0.74), 1, 1, -TILT, () => text(ctx, look.latin, 0, 0, 30, '#ffffff', { outline: BLACK, width: 8 }));
   at(ctx, 0, y(0, 0.85), 1, 1, -TILT, () => {
-    text(ctx, npc.tag || '特别来客', g.w * 0.23, 1, 34, look.hot);
-    text(ctx, '登场！', -g.w * 0.25, 1, 34, '#ffffff');
+    if (npc.tag) text(ctx, npc.tag, g.w * 0.23, 1, 34, look.hot);
   });
 }
