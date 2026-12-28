@@ -1,5 +1,6 @@
-// 进度存抖音云档。读档成功之后才写，失败时照常玩，回到前台再试。
+// 进度存平台云档。读档成功之后才写，失败时照常玩，回到前台再试。
 import { NPCS } from './npcs.js';
+import { platform } from './platform.js';
 import { CARDS, ROUNDS } from './rules.js';
 import { session } from './session.js';
 
@@ -29,7 +30,7 @@ export function parseSave(raw) {
 export async function loadSave() {
   if (loaded || loading) return;
   loading = true;
-  const result = await dy.loadArchive();
+  const result = await platform.loadArchive();
   loading = false;
   if (!result.ok) {
     console.warn('云档暂时读不到', result.code, result.logid);
@@ -59,7 +60,7 @@ export function writeSave() {
   if (!loaded || timer !== null) return;
   timer = setTimeout(async () => {
     const raw = pack();
-    const result = await dy.saveArchive(raw);
+    const result = await platform.saveArchive(raw);
     timer = null;
     if (!result.ok) {
       console.warn('云档没存上，下一局再试', result.code, result.logid);

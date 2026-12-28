@@ -1,3 +1,5 @@
+import { platform } from './platform.js';
+
 // 声音和震动。只播放包内 MP3；每个音效轮换三个播放器，连点不会互相掐断。
 // 路径写成完整字面量，打包工具才认得出这些文件被用到。
 const SOUNDS = {
@@ -18,6 +20,8 @@ const SOUNDS = {
   star: ['assets/sfx/star.mp3', 0.8],
   buy: ['assets/sfx/buy.mp3', 0.8],
   done: ['assets/sfx/done.mp3', 0.8],
+  clash: ['assets/sfx/clash.mp3', 0.8],
+  engine: ['assets/sfx/engine.mp3', 0.6],
 };
 const TRACKS = { bgm: ['assets/sfx/bgm.mp3', 0.34], rush: ['assets/sfx/rush.mp3', 0.4] };
 const VOICES = 3;
@@ -47,6 +51,15 @@ export function play(name) {
   pool.next += 1;
   audio.currentTime = 0;
   start(audio);
+}
+
+// 跟动画卡点的声音提前备好，第一次播才不会慢半拍。
+export function warm() {
+  for (const name of ['engine', 'clash']) {
+    const audio = make(SOUNDS[name]);
+    audio.load();
+    players[name] = { list: [audio], next: 0 };
+  }
 }
 
 export function music(on) {
@@ -79,7 +92,7 @@ export function hush() {
 // 狂点时震动别排队，太密的直接丢掉。
 export function buzz() {
   const now = performance.now();
-  if (now - buzzed < BUZZ_GAP || typeof dy.vibrateShort !== 'function') return;
+  if (now - buzzed < BUZZ_GAP) return;
   buzzed = now;
-  dy.vibrateShort({});
+  platform.buzz();
 }

@@ -7,6 +7,9 @@ import { drawTail } from './tail.js';
 
 const TINT = { 搓: '#ff8a3c', 客: '#6fb3d6', 赌: '#d9502f' };
 export const nextRect = { x: -190, y: 1090, w: 380, h: 108 };
+// 有排行榜的平台：打烊那一屏多一个按钮，备料没开始时招牌右边也有入口。
+export const endRects = (board) => (board ? { next: { ...nextRect, x: -262, w: 316 }, board: { ...nextRect, x: 70, w: 192 } } : { next: nextRect });
+export const boardRect = { x: 144, y: 108, w: 130, h: 60 };
 export const cardRects = (offer) => offer.map((key, i) => ({ key, x: -262, y: 490 + i * 186, w: 524, h: 168 }));
 const names = (cards) => cards.map((key) => CARDS[key].name).join('、');
 
@@ -54,15 +57,22 @@ function drawCard(ctx, r, age, i, picked) {
   });
 }
 
-function drawButton(ctx, label, t, pressed) {
-  const r = nextRect;
+function drawButton(ctx, r, label, t, pressed) {
   const s = 1 + wave(t, 8) * 0.03;
-  at(ctx, 0, r.y + r.h / 2, s, s, 0, () => {
+  at(ctx, r.x + r.w / 2, r.y + r.h / 2, s, s, 0, () => {
     if (!panel(ctx, 'button', -r.w / 2, -r.h / 2 + pressed * 5, r.w, r.h, 40, 0.8)) {
       box(ctx, -r.w / 2, -r.h / 2 + 8, r.w, r.h - 8, 36, '#a93c31', INK, 6);
       box(ctx, -r.w / 2, -r.h / 2 + pressed * 7, r.w, r.h - 11, 36, '#ff6a4a', INK, 6);
     }
     text(ctx, label, 0, pressed * 7 - 1, 46, '#fffdf6', { outline: INK, width: 10, max: r.w - 40 });
+  });
+}
+
+export function drawBoardButton(ctx, r, size) {
+  at(ctx, r.x + r.w / 2, r.y + r.h / 2, 1, 1, 0, () => {
+    box(ctx, -r.w / 2, -r.h / 2 + 5, r.w, r.h - 5, 26, '#c98a1f', INK, 5);
+    box(ctx, -r.w / 2, -r.h / 2, r.w, r.h - 8, 26, '#ffd34d', INK, 5);
+    text(ctx, '排行榜', 0, -3, size, INK, { max: r.w - 20 });
   });
 }
 
@@ -80,12 +90,12 @@ export function drawPick(ctx, g, { day, run, age, t, picked }) {
 }
 
 // 一轮结束：通关或打烊。
-export function drawEnd(ctx, g, { day, report, best, age, t, pressed, ready }) {
+export function drawEnd(ctx, g, { day, report, best, age, t, pressed, ready, board }) {
   const win = report.kind === 'win';
   veil(ctx, g, clamp(age * 4) * 0.8);
   at(ctx, 0, (1 - backOut(age * 2.2)) * -700, 1, 1, 0, () => {
     box(ctx, -256, 200, 512, 850, 40, '#fff6e2', INK, 8);
-    drawTail(ctx, 0, 478, 256, { t, mood: win ? 'cheer' : 'panic' });
+    drawTail(ctx, 0, 478, 256, { t, mood: win ? 'happy' : 'sad' });
     title(win ? '六局全过！' : '今天打烊了', 530, 66, win ? '#ffe37a' : '#ff9c8a')(ctx);
     const why = win ? '大胃王都吃饱了' : day.bossLost ? '大胃王气跑了' : `气跑 ${day.lost} 位，超了`;
     text(ctx, why, 0, 600, 34, '#8a6350', { max: 460 });
@@ -95,7 +105,11 @@ export function drawEnd(ctx, g, { day, report, best, age, t, pressed, ready }) {
       text(ctx, value, 200, 672 + i * 58, 40, i === 1 ? '#d9502f' : INK, { align: 'right' });
     });
     if (report.record) text(ctx, '新纪录！', 0, 916, 44, '#d9502f');
+    if (board) text(ctx, board.status(), 0, 1020, 26, '#c9602f', { max: 460 });
     text(ctx, report.cards.length ? names(report.cards) : '这轮还没拿到强化', 0, 980, 28, '#8a6350', { max: 460 });
   });
-  if (ready) drawButton(ctx, '再来一轮！', t, pressed);
+  if (!ready) return;
+  const r = endRects(board);
+  drawButton(ctx, r.next, '再来一轮！', t, pressed);
+  if (r.board) drawBoardButton(ctx, r.board, 42);
 }

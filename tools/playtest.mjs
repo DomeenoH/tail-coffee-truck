@@ -86,6 +86,7 @@ async function open({ w, h, dpr = 2, start = 'feed', noArea = false, official = 
   const errors = [];
   const outside = [];
   page.on('pageerror', (e) => errors.push(e.message));
+  page.on('requestfailed', (r) => { if (!block) console.log('   没加载到', r.url().replace(URL_BASE, ''), r.failure().errorText); });
   page.on('console', (m) => { if (m.type() === 'error' && !m.text().includes('favicon') && !(block && m.text().includes('Failed to load resource'))) errors.push(m.text()); });
   page.on('request', (r) => { if (!r.url().startsWith(URL_BASE)) outside.push(r.url()); });
   if (block) await page.route(block, (r) => r.abort());
@@ -184,6 +185,7 @@ async function roundRun(p, label, pause) {
   while (!s.over && Date.now() - began < 130000) {
     if (s.phase === 'serve' && !ready) ready = s.stock;
     await once('prep', s.phase === 'prep' && s.left < 7);
+    await once('fever-cut', s.fever > 3.3);
     await once('fever', s.fever > 0 && s.fever < 2.6);
     await once('busy', s.phase === 'serve' && s.seats === 3);
     await once('late', s.late && !s.fever);
@@ -268,14 +270,19 @@ await main.page.evaluate(() => HOST.go('feed'));
 await main.page.waitForTimeout(300);
 await main.page.evaluate(() => HOST.go('detail'));
 await main.page.waitForTimeout(1400);
-const key = await pick(main, 0);
+const picking = pick(main, 0);
+await main.page.waitForTimeout(330);
+await main.shot('drive-close');
+await main.page.waitForTimeout(230);
+await main.shot('drive-van');
+const key = await picking;
 const next = await main.page.evaluate(() => [PLAY.day().n, PLAY.day().cards, PLAY.day().over]);
 check('点卡直接开第 2 局，强化生效', next[0] === 2 && next[1][0] === key && !next[2], JSON.stringify(next));
 await main.page.waitForTimeout(3600);
 const archive = JSON.parse(await main.page.evaluate(() => HOST.store));
 check('进度写进云档', archive.v === 3 && archive.run.round === 2 && archive.run.cards[0] === key, JSON.stringify(archive));
 const played = await main.page.evaluate(() => HOST.played);
-const silent = ['bgm', 'rush', 'coffee', 'milk', 'unit', 'pour', 'serve', 'coin', 'yay', 'ring', 'fever', 'buy', 'done'].filter((n) => !played[`${n}.mp3`]);
+const silent = ['bgm', 'rush', 'coffee', 'milk', 'unit', 'pour', 'serve', 'coin', 'yay', 'ring', 'fever', 'buy', 'done', 'engine'].filter((n) => !played[`${n}.mp3`]);
 check('关键操作都有声音真的播出来', silent.length === 0, silent.join(' '));
 check('全程无报错、无外链请求', main.errors.length + main.outside.length === 0, [...main.errors, ...main.outside].slice(0, 3).join(' | '));
 await main.context.close();
@@ -334,7 +341,19 @@ async function meetNpc(id, label, { store, block = null, round = 4 } = {}) {
   await p.page.waitForFunction(() => PLAY.day().customers[0] && PLAY.day().customers[0].state === 'wait');
   const seen = await p.page.evaluate(() => { const [c] = PLAY.day().customers; window.guest = c; return { kind: c.kind, name: c.npc && c.npc.name, tag: c.npc && c.npc.tag, shout: c.shout }; });
   if (block) return { ...p, order, seen };
-  await p.page.waitForTimeout(450);
+  const showing = () => p.page.evaluate(() => Boolean(PLAY.session.shop.entrance));
+  // 登场时照样能做单；放着不管自己结束，点一下马上结束。
+  const show = { on: await showing() };
+  await p.shot(`${label}-boss`);
+  await p.tap('detail', -200, 930);
+  show.cooking = await p.page.evaluate(() => PLAY.day().tray.some(Boolean)) && await showing();
+  if (label === 'npc-xingsui') {
+    await p.tap('detail', 0, 275);
+    show.skipped = !(await showing());
+  } else {
+    await p.page.waitForTimeout(1100);
+    show.ended = !(await showing());
+  }
   await p.shot(`${label}-calm`);
   for (const [mood, ratio] of [['tired', 0.45], ['angry', 0.2]]) {
     await p.page.evaluate((k) => { guest.patience = guest.max * k; }, ratio);
@@ -357,11 +376,12 @@ async function meetNpc(id, label, { store, block = null, round = 4 } = {}) {
   await p.shot(`${label}-happy`);
   const end = await p.page.evaluate(() => ({ state: guest.state, word: guest.word }));
   await p.page.waitForTimeout(3300);
-  return { ...p, order, seen, end, met: JSON.parse(await p.page.evaluate(() => HOST.store)).met };
+  return { ...p, order, seen, end, show, met: JSON.parse(await p.page.evaluate(() => HOST.store)).met };
 }
 for (const [id, name] of [['shixian', '时闲'], ['xingsui', '星遂'], ['xuebicheng', '雪碧澄'], ['ruilin', '瑞凛']]) {
   const r = await meetNpc(id, `npc-${id}`);
   check(`${name} 出场、送走、记下见面`, r.seen.kind === `npc-${id}` && r.seen.name === name && r.end.state === 'happy' && r.met[id] === 1 && r.errors.length === 0, JSON.stringify([r.seen, r.order.items, r.end, r.met]));
+  check(`${name} 登场动画不挡出餐、能结束`, r.show.on && r.show.cooking && (r.show.ended || r.show.skipped), JSON.stringify(r.show));
   if (id === 'shixian') check('时闲只点加浓和美式，至少两杯', r.order.items.length >= 2 && r.order.items.every((k) => k === 'strong' || k === 'americano'));
   if (id === 'ruilin') check('瑞凛第一次怕生', r.seen.tag === '有点怕生');
   await r.context.close();
@@ -402,13 +422,15 @@ await sim.page.setViewportSize({ width: 390, height: 844 });
 await checkZones(sim, 'detail', '官方模拟器 390x844');
 await sim.context.close();
 
-// 首屏出来后断网：详情和声音都在包里，不能白屏
+// 首屏出来后断网。这里连包内文件也一起断了，比真机更严：没到的图和声音可以缺，但要能接着玩
 const off = await open({ w: 390, h: 844 });
 await off.page.waitForTimeout(1200);
 await off.context.setOffline(true);
 await off.tap('feed', 0, 884 + 118 + 54);
 await off.page.waitForFunction(() => PLAY.day() && PLAY.day().t > 1, null, { timeout: 5000 });
-check('断网进详情照常', off.errors.length === 0, off.errors[0] || '');
+await off.tap('detail', -130, 1000);
+const broken = off.errors.filter((e) => !e.includes('Failed to load resource'));
+check('断网进详情照常能搓', broken.length === 0 && await off.page.evaluate(() => PLAY.day().taps > 0), broken[0] || '');
 await browser.close();
 server.close();
 console.log(failed ? `\n${failed} 项没过` : '\n全部通过', '截图在', OUT);

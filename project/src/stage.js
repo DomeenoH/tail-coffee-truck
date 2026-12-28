@@ -1,6 +1,7 @@
 // 布局和静态背景。内容坐标：x=0 是屏幕中轴，y=0 是可用区顶边；背景会铺到整个视口。
 import { blit, hasArt, sizeOf } from './art.js';
 import { INK, box, ell, fluff, line, paw, shape, text } from './draw.js';
+import { platform } from './platform.js';
 
 export const PLANS = {
   feed: { w: 440, h: 1112, awning: 72, tail: 262, sill: 316, bubble: 332, bubbleH: 112, bubbleW: 138, head: 522, animal: 0.88, counter: 604, front: 656, trayY: 668, trayH: 84, machY: 764, machH: 108, buttons: 884 },
@@ -18,7 +19,7 @@ export function safeBox(width, height, snapshot, scene) {
     return { half: cx - width * side, top: height * 0.15, bottom: height * (detail ? 0.9 : 0.75) };
   }
   const { safeArea, avoidAreas } = snapshot;
-  const edge = detail ? 44 : 8;
+  const edge = Math.max(8, platform.edge[scene]);
   let r = {
     half: Math.min(cx - Math.max(safeArea.left, edge), Math.min(safeArea.right, width - edge) - cx),
     top: safeArea.top,

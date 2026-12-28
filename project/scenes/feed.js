@@ -2,6 +2,7 @@
 import { createDay } from '../src/day.js';
 import { panel } from '../src/art.js';
 import { INK, at, box, line, paw, text, wave } from '../src/draw.js';
+import { platform } from '../src/platform.js';
 import { MENU } from '../src/rules.js';
 import { session } from '../src/session.js';
 import { createShop, inside } from '../src/shop.js';
@@ -24,7 +25,7 @@ export function createScene(app) {
     if (entering) return;
     entering = true;
     try {
-      await dy.enterDetail();
+      await platform.enterDetail();
     } catch (error) {
       console.warn('进入详情失败，可以再点一次', error);
     }

@@ -5,7 +5,7 @@ import { ROUNDS, drawOffer } from './rules.js';
 export const freshRun = () => ({ round: 1, cards: [], stock: { coffee: 0, milk: 0 }, score: 0, offer: null });
 
 export const session = {
-  feedDay: null, detailDay: null, gifted: false, loads: 0,
+  feedDay: null, detailDay: null, shop: null, gifted: false, loads: 0,
   save: { run: freshRun(), best: { round: 0, score: 0, wins: 0 }, met: {} },
 };
 

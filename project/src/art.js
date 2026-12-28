@@ -27,16 +27,13 @@ const LATER = [
     'guest-dragon-cream': 'assets/art/guest-dragon-cream.png',
     fx: 'assets/art/fx.png',
     happy: 'assets/art/happy.png',
+    side: 'assets/art/side.png',
   },
   {
     'machine-coffee': 'assets/art/machine-coffee.png',
     'machine-milk': 'assets/art/machine-milk.png',
     icons: 'assets/art/icons.png',
-    panic: 'assets/art/panic.png',
-    angry: 'assets/art/angry.png',
-    cheer: 'assets/art/cheer.png',
-    walk: 'assets/art/walk.png',
-    van: 'assets/art/van.png',
+    sad: 'assets/art/sad.png',
   },
 ];
 // 特殊客人只在要来的那一局才加载。

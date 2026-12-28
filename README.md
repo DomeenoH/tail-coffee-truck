@@ -1,6 +1,6 @@
 # 尾巴咖啡车
 
-抖音小站里的狂搓出餐游戏。先搓料，再开门，过关挑强化，一轮六局。
+狂搓出餐游戏，抖音小站和 B 站 Toy 各一版。先搓料，再开门，过关挑强化，一轮六局。
 
 ![备料、出餐、大胃王、选强化](docs/preview.jpg)
 
@@ -20,6 +20,7 @@ Feed 里跟着大按钮一下一下点，就能做完一杯。
 project/            小站工程，打包的就是它
   main.js           画布、安全区、生命周期、首屏就绪
   scenes/           Feed 和详情
+  src/platform.js   抖音的宿主能力；B 站版换成 bili/platform.js
   src/rules.js      所有玩法数字，调手感改这里
   src/day.js        一局三段的模拟，不碰画面
   src/shop.js       把发生的事变成画面、声音和震动
@@ -27,8 +28,11 @@ project/            小站工程，打包的就是它
   src/npcs.js       四位特殊客人：台词、偏好、出现概率
   src/guests.js     顾客和名字牌怎么画；没图时用 animals.js 顶上
   src/art.js        图片加载和九宫格；frames.js 是生成的，不要手改
+  src/entrance.js   特殊客人登场；drive.js 是换局的小车转场
   src/panels.js     预告板、选卡、打烊和通关
   src/session.js    一轮的进度；archive.js 存云档
+bili/               B 站版：平台层、排行榜、页面
+assets/cover/       两个平台的封面，不进包
 assets/art/         官方原图，不进包
 assets/art/gen/     换图用的 prompt（PROMPTS.md）和生成的原图，不进包
 tools/              生成立绘、字体、音频，数值试跑，自测
@@ -44,6 +48,7 @@ npm i --no-save playwright-core && npm run playtest
 python3 tools/build_art.py                # 换了 assets/art 里的图
 python3 tools/build_font.py <字体.ttf>    # 改了文案，不跑会缺字
 python3 tools/build_audio.py              # 改了声音
+node tools/build_cover.mjs <字体.ttf>     # 改了封面
 ```
 
 ```sh
@@ -55,8 +60,21 @@ douyin-interact-bridge-cli preview tail-coffee-truck.zip --json --no-open \
 
 每个作品只能投稿一次，真机验完再投。
 
+## B 站版
+
+```sh
+npm i --no-save esbuild playwright-core
+node tools/build_bili.mjs                 # 出 dist/tail-coffee-truck-bili.zip
+node tools/playtest_bili.mjs              # 用模拟的 Toy SDK 自测
+```
+
+在 [Toy 发布平台](https://www.bilibili.com/toy/publish) 上传 ZIP，封面用 `assets/cover/bili.png`。
+要先有发布权限；提交就会进审核，页面地址发布后不能改。
+排行榜只有在 B 站里打开才连得上，平台预览页不能写成绩。
+
 ## 还没做
 
+- B 站真实环境：登录、授权弹窗、排行榜和云存储只用模拟的 SDK 测过。
 - 真机验收：手感、帧率、声音、振动、发热。
 - Live2D 没接：包里是自定义的 `rig.json`，要另写播放器，现在用官方立绘。
 

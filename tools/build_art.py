@@ -12,16 +12,11 @@ from chroma import cutout
 
 ROOT = Path(__file__).resolve().parent.parent
 GEN = ROOT / "assets/art/gen"
-OFFICIAL = ROOT / "assets/art/mascot/official"
 OUT = ROOT / "project/assets/art"
 frames = {}
 
-# 店长和小车用官方图：名字: (原图, 输出高度)
-KEEPER = {
-    "calm": ("status-pointing.webp", 400), "happy": ("status-success.webp", 400), "panic": ("status-sad.webp", 400),
-    "angry": ("qr-gotcha-angry-dog.png", 460), "cheer": ("mascot-cheer.png", 460), "walk": ("portrait-walk.webp", 300),
-    "van": ("truck-open-v2.png", 291),
-}
+# 店长和小车是店主给的透明底原图：名字: (原图, 输出高度)
+KEEPER = {"calm": ("tail-normal", 400), "happy": ("tail-victory", 400), "sad": ("tail-sad", 400), "side": ("tail-truck-side", 300)}
 GUESTS = ["guest-cat", "guest-cat-cow", "guest-cat-blue", "guest-dog-shiba", "guest-dog-collie", "guest-dog-corgi",
           "guest-dragon-teal", "guest-dragon-red", "guest-dragon-cream", "npc-shixian", "npc-xingsui", "npc-xuebicheng", "npc-ruilin"]
 # 四格的中轴和底边（原图像素）。13 位顾客同一个模板，腰部切口都对到同一条线。
@@ -82,7 +77,7 @@ def scaled(k):
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     for name, (file, height) in KEEPER.items():
-        im = Image.open(OFFICIAL / file).convert("RGBA")
+        im = Image.open(GEN / f"{file}.png").convert("RGBA")
         im = im.crop(box_of(im))
         save(name, im.resize((round(im.width * height / im.height), height), Image.LANCZOS))
     truck = cutout(GEN / "truck.jpeg")

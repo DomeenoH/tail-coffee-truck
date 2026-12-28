@@ -10,7 +10,7 @@ from pathlib import Path
 from fontTools import subset
 
 ROOT = Path(__file__).resolve().parent.parent / "project"
-sources = [ROOT / "main.js", *sorted((ROOT / "src").glob("*.js")), *sorted((ROOT / "scenes").glob("*.js"))]
+sources = [ROOT / "main.js", *sorted((ROOT / "src").glob("*.js")), *sorted((ROOT / "scenes").glob("*.js")), *sorted((ROOT.parent / "bili").glob("*.js"))]
 chars = {chr(c) for c in range(0x20, 0x7F)}
 for path in sources:
     chars |= {c for c in path.read_text("utf8") if ord(c) > 0x7F}

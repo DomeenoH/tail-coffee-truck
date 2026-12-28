@@ -3,9 +3,11 @@ import { createScene as createFeed } from './scenes/feed.js';
 import { loadCore, loadLater } from './src/art.js';
 import { loadSave, writeSave } from './src/archive.js';
 import { setFont } from './src/draw.js';
-import { hush, music, nudge } from './src/sound.js';
+import { platform } from './src/platform.js';
+import { hush, music, nudge, warm } from './src/sound.js';
 import { backdrop, makeLayout } from './src/stage.js';
 
+// 官方检查只认写在入口里的这种调用；B 站版打包时换成 bili/ready.js。
 const ready = dy.deferFeedReady();
 const canvas = document.createElement('canvas');
 document.body.appendChild(canvas);
@@ -13,13 +15,15 @@ const ctx = canvas.getContext('2d');
 const backCanvas = document.createElement('canvas');
 const back = backCanvas.getContext('2d');
 
-const EDGE = { feed: 0, detail: 44 };
 const app = {
   writeSave,
+  board: platform.createBoard ? platform.createBoard() : null,
   // 宿主控件和手势热区里的点按不归我们管。
   canTap(event) {
-    const { clientX: x, clientY: y } = event;
-    if (x > window.innerWidth - EDGE[current]) return false;
+    const rect = canvas.getBoundingClientRect();
+    const x = event.clientX - rect.left;
+    const y = event.clientY - rect.top;
+    if (x > rect.width - platform.edge[current]) return false;
     if (!snapshot) return true;
     const s = snapshot.safeArea;
     if (x < s.left || x > s.right || y < s.top || y > s.bottom) return false;
@@ -41,8 +45,7 @@ let reported = false;
 let loading = null;
 
 function relayout() {
-  const width = window.innerWidth;
-  const height = window.innerHeight;
+  const { width, height } = platform.viewport();
   if (!(width > 0 && height > 0)) return;
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   const rects = snapshot ? [snapshot.safeArea, ...snapshot.avoidAreas] : [];
@@ -115,6 +118,7 @@ function report() {
   ready();
   setTimeout(() => {
     loadLater();
+    warm();
     loadDetail().catch(() => {});
     loadSave();
   }, 0);
@@ -132,15 +136,15 @@ for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel'])
 }
 
 window.addEventListener('resize', () => {
-  snapshot = dy.refreshSafeArea();
+  snapshot = platform.refreshSafeArea();
   relayout();
 });
-dy.watchSafeArea((next) => {
+platform.watchSafeArea((next) => {
   snapshot = next;
   relayout();
 });
 
-const family = dy.loadFont ? dy.loadFont('fonts/TailRounded.ttf') : null;
+const family = platform.loadFont('fonts/TailRounded.ttf');
 if (family) setFont(family);
 else {
   const face = new FontFace('TailRounded', 'url(fonts/TailRounded.ttf)');
@@ -151,9 +155,9 @@ else {
     relayout();
   }, (error) => console.warn('字体加载失败，先用系统字体', error));
 }
-if (dy.setPreferredFramesPerSecond) dy.setPreferredFramesPerSecond(60);
+platform.smooth();
 
-dy.onLifecycleChange((state) => {
+platform.onLifecycle((state) => {
   visible = state.visible;
   wanted = state.scene || 'feed';
   if (!visible) {

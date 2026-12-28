@@ -2,6 +2,7 @@
 import { balloon, money } from './art.js';
 import { benchRects, drawBench, drawPointer, itemIcon } from './bench.js';
 import { INK, at, backOut, box, clamp, easeInOut, lerp, line, shape, text, wave } from './draw.js';
+import { ENTRANCE, drawEntrance, inEntrance } from './entrance.js';
 import { createFx } from './fx.js';
 import { drawGuest, drawPlate } from './guests.js';
 import { drawHeat, drawHud } from './hud.js';
@@ -33,6 +34,7 @@ export function createShop(scene) {
   let work = 0;
   let speech = null;
   let cut = 0;
+  let entrance = null;
 
   const say = (str, left = 1.4) => { speech = { str, left }; };
   const rects = () => benchRects(g, day);
@@ -45,7 +47,7 @@ export function createShop(scene) {
 
   const react = {
     arrive(c) {
-      if (t > 0.5) play('ring');
+      if (c.npc) { entrance = { npc: c.npc, age: 0 }; play('clash'); quake = 9; } else if (t > 0.5) play('ring');
       if (c.npc) { c.shout = pick(c.npc.hello); c.shoutAt = t + 0.3; c.nice = true; }
     },
     pump(station) {
@@ -183,7 +185,7 @@ export function createShop(scene) {
 
   function drawKeeper(ctx) {
     const panic = !feed && hurried();
-    const mood = cheer > 0 ? 'happy' : panic ? 'panic' : work > 0 ? 'work' : 'calm';
+    const mood = cheer > 0 ? 'happy' : panic ? 'sad' : work > 0 ? 'work' : 'calm';
     drawTail(ctx, -g.w * 0.24, g.sill + 4, g.tail, { t, mood });
   }
 
@@ -197,7 +199,7 @@ export function createShop(scene) {
     });
   }
 
-  // 爆单开场：尾巴冲出来指着你催。只是画面，不挡点按。
+  // 爆单开场：尾巴冲出来催。只是画面，不挡点按。
   function drawCut(ctx) {
     if (cut <= 0) return;
     const age = CUT - cut;
@@ -205,10 +207,10 @@ export function createShop(scene) {
     const band = clamp(age * 8) * clamp(cut * 8);
     ctx.fillStyle = `rgba(201,48,31,${(0.82 * band).toFixed(3)})`;
     ctx.fillRect(g.left - 20, g.sill - 60, g.right - g.left + 40, 280);
-    drawTail(ctx, x, g.sill + 220, 380, { t, mood: 'angry' });
+    drawTail(ctx, x, g.sill + 220, 380, { t, mood: 'happy' });
     at(ctx, g.w * 0.25, g.sill + 80, backOut(clamp(age * 6)) * clamp(cut * 8), backOut(clamp(age * 6)), -0.08, () => {
       text(ctx, '爆单！', 0, -36, 84, '#ffe37a', { outline: INK, width: 18 });
-      text(ctx, '给我点！！', 0, 46, 60, '#ffffff', { outline: INK, width: 15 });
+      text(ctx, '快点呐！！', 0, 46, 60, '#ffffff', { outline: INK, width: 15 });
     });
   }
 
@@ -216,10 +218,11 @@ export function createShop(scene) {
     get day() { return day; },
     get layout() { return g; },
     get fx() { return fx; },
+    get entrance() { return entrance; },
     say,
     rectFor,
     setLayout(next) { g = next; },
-    open(next) { day = next; shown = day.income; speech = null; cheer = 0; quake = 0; cut = 0; fx.clear(); },
+    open(next) { day = next; shown = day.income; speech = null; cheer = 0; quake = 0; cut = 0; entrance = null; fx.clear(); },
     emit(type, data) { if (day && react[type]) react[type](data); },
     shake: () => (quake > 0.2 ? [wave(t, 71) * quake, wave(t, 83, 1) * quake] : [0, 0]),
     tick(dt) {
@@ -227,6 +230,7 @@ export function createShop(scene) {
       cheer -= dt;
       work -= dt;
       cut = Math.max(0, cut - dt);
+      if (entrance && (entrance.age += dt) >= ENTRANCE) entrance = null;
       quake *= Math.exp(-dt * 9);
       bump = Math.max(0, bump - dt * 5);
       if (speech && (speech.left -= dt) <= 0) speech = null;
@@ -245,6 +249,7 @@ export function createShop(scene) {
       day.customers.forEach((c) => { if (c.npc && (c.state === 'wait' || c.state === 'happy')) drawPlate(ctx, g, c, g.slotX(c.slot)); });
       if (!feed) daylight(ctx, g, (day.n - 1) / 6);
       if (!feed && day.phase === 'prep') drawForecast(ctx, g, day, t);
+      if (entrance) drawEntrance(ctx, g, entrance.npc, entrance.age, t);
       day.customers.forEach((c) => (c.state === 'in' || c.state === 'wait' ? drawBubble : drawWord)(ctx, c));
       drawBench(ctx, g, day, t, anim);
       if (feed) {
@@ -272,6 +277,7 @@ export function createShop(scene) {
     onMachine: (p) => rects().machines.some((b) => inside(p, b)),
     rub(p) { const m = rects().machines.find((b) => inside(p, b)); if (m) day.pump(m.station); },
     tap(p) {
+      if (entrance && inEntrance(p)) { entrance = null; return true; }
       const r = rects();
       const hit = [...r.tray, ...r.keys, ...r.machines].find((b) => inside(p, b));
       if (hit) return perform(hit);
