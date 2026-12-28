@@ -1,6 +1,6 @@
 // 模拟抖音宿主，用真实触摸把 Feed 一单和详情的几局打完，截图留证。
 // 它不能代替官方 check / preview 和真机，只负责在没登录 CLI 时尽早发现问题。
-// 用法：npm i --no-save playwright-core && node tools/playtest.mjs [截图目录]
+// 用法：npm i --no-save playwright-core && node tools/playtest.mjs [截图目录] [--six]
 // 浏览器默认 /usr/bin/chromium，可用环境变量 CHROMIUM 指定。
 import fs from 'node:fs';
 import http from 'node:http';
@@ -8,7 +8,8 @@ import path from 'node:path';
 import { chromium } from 'playwright-core';
 
 const ROOT = path.resolve(import.meta.dirname, '../project');
-const OUT = path.resolve(process.argv[2] || '/tmp/tail-shots');
+const args = process.argv.slice(2);
+const OUT = path.resolve(args.find((arg) => arg !== '--six') || '/tmp/tail-shots');
 fs.mkdirSync(OUT, { recursive: true });
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mp3': 'audio/mpeg', '.ttf': 'font/ttf', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg' };
 const server = http.createServer((req, res) => {
@@ -256,6 +257,58 @@ async function start(p) {
   await p.tap('detail', 0, 826);
   await p.page.waitForFunction(() => PLAY.day());
 }
+
+async function finish() {
+  await browser.close();
+  server.close();
+  console.log(failed ? `\n${failed} 项没过` : '\n全部通过', '截图在', OUT);
+  process.exit(failed ? 1 : 0);
+}
+
+// 单独跑一整轮。只读提示、点屏幕，不指定订单、强化、天气或初始存档。
+if (args.includes('--six')) {
+  const size = { w: 390, h: 844, start: 'detail' };
+  const p = await open(size);
+  await start(p);
+  const cards = [];
+  let income = 0;
+  for (let n = 1; n <= 6; n++) {
+    const s = await roundRun(p, `six-${n}`, 28);
+    const passed = s.n === n && s.over && s.passed && s.income > 0;
+    check(`连续开店过关 ${n}`, passed);
+    if (!passed) await finish();
+    income += s.income;
+    if (n === 6) break;
+    const offer = await p.page.evaluate(() => PLAY.session.save.run.offer);
+    const prefer = ['keep', 'quick', 'overheat', 'third', 'bulk', 'fresh', 'overtime', 'blaze', 'calm', 'sweet'];
+    const want = prefer.find((key) => offer.includes(key));
+    cards.push(await pick(p, Math.max(0, offer.indexOf(want))));
+    await p.page.waitForFunction((next) => PLAY.day().n === next, n + 1, { timeout: 3000 });
+    check(`第 ${n} 次选卡带到下一局`, offer.length === 3 && await p.page.evaluate(
+      (keys) => PLAY.day().cards.join() === keys.join(), cards), cards.join());
+  }
+  // 结算写档有节流，等到云端收到通关结果再读取。
+  await p.page.waitForFunction(() => HOST.store && JSON.parse(HOST.store).best.wins === 1, null, { timeout: 6000 });
+  const raw = await p.page.evaluate(() => HOST.store);
+  const { best, hard, run, bones, seen } = JSON.parse(raw);
+  check('六局结算写入成绩、骨头、难度和图鉴', best.round === 6 && best.score >= income && hard === 1
+    && !run.on && run.round === 1 && !run.cards.length && bones > 0 && cards.every((key) => seen.includes(key))
+    && !p.errors.length && !p.outside.length, JSON.stringify({ best, hard, bones, seen }));
+  await p.context.close();
+
+  const reopened = await open({ ...size, store: raw });
+  await start(reopened);
+  await reopened.page.waitForTimeout(1000);
+  await reopened.shot('six-reopen');
+  check('重开保留通关奖励和新难度，清空上一轮的卡', await reopened.page.evaluate((last) => {
+    const { save } = PLAY.session;
+    const d = PLAY.day();
+    return d.n === 1 && !d.started && !d.cards.length && d.hard === 1 && save.best.wins === 1
+      && save.best.score === last.best.score && save.bones === last.bones && save.seen.join() === last.seen.join();
+  }, { best, bones, seen }) && !reopened.errors.length && !reopened.outside.length);
+  await finish();
+}
+
 const main = await open({ w: 390, h: 844 });
 await checkZones(main, 'feed', '390x844');
 await checkZones(main, 'detail', '390x844');
@@ -643,7 +696,4 @@ await off.page.waitForTimeout(900);
 await off.tap('detail', -130, 1000);
 const broken = off.errors.filter((e) => !e.includes('Failed to load resource'));
 check('断网进详情照常能搓', broken.length === 0 && await off.page.evaluate(() => PLAY.day().taps > 0), broken[0] || '');
-await browser.close();
-server.close();
-console.log(failed ? `\n${failed} 项没过` : '\n全部通过', '截图在', OUT);
-process.exit(failed ? 1 : 0);
+await finish();

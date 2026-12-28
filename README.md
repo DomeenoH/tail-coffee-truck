@@ -52,6 +52,7 @@ tests/              规则单测
 npm test                                  # 规则单测
 node tools/balance.mjs 300 0.5 2          # 试跑：轮数、升级比例、难度
 npm i --no-save playwright-core && npm run playtest
+npm run playtest -- --six                 # 零存档连打六局，重开后检查通关奖励
 python3 tools/build_art.py                # 换了 assets/art 里的图
 python3 tools/build_font.py <字体.ttf>    # 改了文案，不跑会缺字
 python3 tools/build_audio.py              # 改了声音
