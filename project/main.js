@@ -184,8 +184,8 @@ platform.onLifecycle((state) => {
 // 宿主会在后台预启动：即使还不可见，也先把首屏画好再上报。
 relayout();
 if (wanted === 'feed') mount('feed');
-// 尾巴、车、背景和台面画上去才算首屏画好；哪张没到就用代码画的顶上，最多等这么久。
-const CORE_WAIT = 1500;
+// 半秒首屏预算里给脚本和首帧留出时间。慢图先用现有画面顶上，加载后只重绘，不重开。
+const CORE_WAIT = 260;
 const core = loadCore().then(() => {
   layoutKey = '';
   relayout();

@@ -43,3 +43,17 @@ test('半透明高光不穿透，标题只印正文及同字号阴影', () => {
   assert.ok(c.alphas.every((a) => a <= 0.25));
   assert.equal(c.globalAlpha, 0.25);
 });
+
+test('不透明纸面先铺实底再画渐变，淡出只填一层', () => {
+  for (const opacity of [1, 0.45]) {
+    const c = canvas();
+    c.globalAlpha = opacity;
+    const paints = [];
+    c.fill = () => paints.push(c.fillStyle);
+    surface(c, 0, 0, 100, 50, 10, { top: '#faf0cd', shine: false, stroke: null });
+    assert.equal(paints[3], '#faf0cd');
+    assert.equal(paints.length, opacity === 1 ? 5 : 4);
+    if (opacity === 1) assert.equal(typeof paints[4], 'object');
+    assert.equal(c.globalAlpha, opacity);
+  }
+});

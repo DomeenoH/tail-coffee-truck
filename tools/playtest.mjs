@@ -80,7 +80,7 @@ function host({ areas: zones, start, noArea, store: saved }) {
 
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || '/usr/bin/chromium', args: ['--no-sandbox', '--autoplay-policy=no-user-gesture-required'] });
 
-async function open({ w, h, dpr = 2, start = 'feed', noArea = false, official = false, store = null, block = null }) {
+async function open({ w, h, dpr = 2, start = 'feed', noArea = false, official = false, store = null, block = null, slowCore = false }) {
   const context = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: dpr, hasTouch: true, isMobile: true });
   const page = await context.newPage();
   const errors = [];
@@ -89,10 +89,14 @@ async function open({ w, h, dpr = 2, start = 'feed', noArea = false, official = 
   page.on('requestfailed', (r) => { if (!block) console.log('   没加载到', r.url().replace(URL_BASE, ''), r.failure().errorText); });
   page.on('console', (m) => { if (m.type() === 'error' && !m.text().includes('favicon') && !(block && m.text().includes('Failed to load resource'))) errors.push(m.text()); });
   page.on('request', (r) => { if (!r.url().startsWith(URL_BASE)) outside.push(r.url()); });
+  if (slowCore) await page.route('**/assets/art/calm.png', async (r) => {
+    await new Promise((resolve) => setTimeout(resolve, 900));
+    await r.continue();
+  });
   if (block) await page.route(block, (r) => r.abort());
   await page.route('**/favicon.ico', (r) => r.fulfill({ status: 204 }));
   await page.addInitScript(host, { areas: areas(w, h, official), start, noArea, store });
-  await page.goto(URL_BASE);
+  await page.goto(URL_BASE, { waitUntil: slowCore ? 'domcontentloaded' : 'load' });
   await page.waitForFunction(() => window.HOST.readyAt > 0);
   await page.evaluate(async () => {
     const [stage, bench, shared, panels, menu] = await Promise.all(['stage', 'bench', 'session', 'panels', 'menu'].map((n) => import(`/src/${n}.js`)));
@@ -216,17 +220,32 @@ async function pick(p, i) {
   return r.key;
 }
 
-async function fps(p, label) {
+async function fps(p, label, minimum, phase, event) {
   const slow = await p.context.newCDPSession(p.page);
-  await slow.send('Emulation.setCPUThrottlingRate', { rate: 4 });
-  const value = await p.page.evaluate(() => new Promise((done) => {
-    let n = 0;
-    const from = performance.now();
-    const step = (now) => { n += 1; if (now - from > 2000) done((n * 1000) / (now - from)); else requestAnimationFrame(step); };
-    requestAnimationFrame(step);
-  }));
-  await slow.send('Emulation.setCPUThrottlingRate', { rate: 1 });
-  console.log('  ', label, `CPU 降速 4 倍时 rAF ${value.toFixed(0)} 次/秒（桌面浏览器，不代表真机）`);
+  try {
+    await slow.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+    // 首帧只用来定起点。浏览器仍在回调时，游戏主循环也必须在目标场景继续推进。
+    const { value, active } = await p.page.evaluate(([phase, event]) => new Promise((done) => {
+      const day = PLAY.day();
+      const start = day.t;
+      const here = () => day === PLAY.day() && day.phase === phase && day.event === event && !day.over;
+      const ready = here();
+      let n = 0;
+      requestAnimationFrame((from) => {
+        function step(now) {
+          n += 1;
+          if (now - from < 2000) return requestAnimationFrame(step);
+          done({ value: n * 1000 / (now - from), active: ready && here() && day.t > start });
+        }
+        requestAnimationFrame(step);
+      });
+    }), [phase, event]);
+    check(`${label} CPU 降速 4 倍时 rAF 至少 ${minimum} 次/秒`, active && value >= minimum,
+      `${value.toFixed(1)} 次/秒${active ? '' : '，目标场景未运行'}（桌面浏览器，不代表真机）`);
+  } finally {
+    await slow.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+    await slow.detach();
+  }
 }
 
 const NEXT = [-100, 1144];
@@ -272,7 +291,7 @@ await main.page.evaluate(() => HOST.show());
 await main.page.waitForTimeout(500);
 const resumed = await main.page.evaluate(() => PLAY.day().t);
 check('切后台暂停、回来接着走', still === paused && resumed > still && resumed < still + 1);
-await fps(main, '详情');
+await fps(main, '详情备料', 43, 'prep', null);
 // 按住机器来回搓，也能一直出料；备料时间从第一下开始算
 const idle = await main.page.evaluate(() => PLAY.day().left === PLAY.day().stats.prep);
 const box = await main.page.evaluate(() => { const g = PLAY.layout('detail'); const r = PLAY.all('detail', PLAY.day())[0]; return { x: g.ox + (r.x + r.w / 2) * g.k, y: g.oy + (r.y + r.h / 2) * g.k, d: r.w * 0.3 * g.k }; });
@@ -381,7 +400,7 @@ for (const event of ['rain', 'snow', 'bloom', 'night', 'feast']) {
   await w.page.waitForTimeout(3800);
   await w.shot(`sky-${event}`);
   if (event === 'night') {
-    await fps(w, '夜市出餐');
+    await fps(w, '夜市出餐', 35, 'serve', 'night');
     await w.page.evaluate(() => { const d = PLAY.day(); d.served = d.orders.length; d.results = d.orders.map(() => true); });
     await w.page.waitForFunction(() => PLAY.session.save.run.offer);
     await w.page.waitForTimeout(1500);
@@ -569,6 +588,19 @@ await again.context.close();
 const gone = await meetNpc('ruilin', 'npc-missing', { block: '**/npc-*.png' });
 check('特殊客人缺图，换成随机顾客', gone.seen.kind.startsWith('guest-') && !gone.seen.name && gone.errors.length === 0, gone.seen.kind);
 await gone.context.close();
+
+// 店长立绘故意延迟 900ms。首屏先能点，图片到达不能重置第一下。
+{
+  const p = await open({ w: 390, h: 844, slowCore: true });
+  const ready = await p.page.evaluate(() => HOST.readyAt);
+  await p.tap('feed', 0, 936);
+  const early = await p.page.evaluate(async () => !(await import('/src/art.js')).hasArt('calm') && PLAY.feedDay().taps === 1);
+  await p.page.waitForFunction(async () => (await import('/src/art.js')).hasArt('calm'));
+  await p.shot('feed-late-art');
+  check('慢图首屏 500ms 内就绪，第一下不丢', ready < 500 && early && !p.errors.length
+    && await p.page.evaluate(() => PLAY.feedDay().taps === 1), `${Math.round(ready)}ms`);
+  await p.context.close();
+}
 
 // 图片一张都加载不出来，也能照常做单
 const bare = await open({ w: 390, h: 844, block: '**/assets/art/**' });

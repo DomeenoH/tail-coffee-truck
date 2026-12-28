@@ -81,7 +81,13 @@ export function surface(ctx, x, y, w, h, r, {
   if (!(w > 0 && h > 0)) return;
   ctx.save();
   if (cast) shadow(ctx, x, y, w, h, r, { alpha: shadowAlpha, dy: shadowDy });
-  fillRound(ctx, x, y, w, h, r, gradient(ctx, x, y, w, h, top, bottom));
+  // 原生 Canvas 上一笔的半透明阴影可能串到渐变。先铺实底，再沿同一路径上色。
+  // 选卡淡出时只画一层，避免叠加透明度。
+  fillRound(ctx, x, y, w, h, r, top);
+  if (ctx.globalAlpha === 1) {
+    ctx.fillStyle = gradient(ctx, x, y, w, h, top, bottom);
+    ctx.fill();
+  }
   if (stroke) strokeRound(ctx, x, y, w, h, r, stroke, lineWidth);
   if (shine && h > 18 && Math.min(w, h) > 2 * lineWidth) {
     ctx.globalAlpha *= 0.28;
