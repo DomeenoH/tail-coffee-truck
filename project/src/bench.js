@@ -41,25 +41,49 @@ export function itemIcon(ctx, item, x, y, s) {
   });
 }
 
-// 在格内注入饮品，随后露出成品。杯子一离开托盘，动画随即消失。
-function pour(ctx, kind, k) {
-  const fill = clamp(k / 0.6);
-  const top = 23 - fill * 33;
-  const color = LIQUID[kind];
-  shape(ctx, [[-15, 28], [-21, -14], [21, -14], [15, 28]], '#fffaf0', INK, 5);
-  const half = 12 + fill * 5;
-  shape(ctx, [[-12, 25], [-half, top], [half, top], [12, 25]], color);
-  ell(ctx, 0, top, half, 4, MENU[kind].milk && fill > 0.75 ? LIQUID.milk : color);
-  ell(ctx, 0, -14, 21, 5, null, INK, 3);
-  const w = 8 * clamp((1 - fill) * 6);
-  if (w > 0) {
-    const x = Math.sin(fill * Math.PI) * 6;
-    line(ctx, [[x, -38], [x, -24, 0, top]], color, w);
-    line(ctx, [[x - 1, -37], [x - 1, -26, -1, top]], '#ffdb96', w * 0.25);
+// 杯口的收尾和成品图对应，不增加玩家操作。
+function finishDrink(ctx, kind, k) {
+  if (k <= 0) return;
+  if (kind === 'latte') {
+    const s = backOut(k);
+    at(ctx, 0, -17, s, s * 0.72, 0, () => heart(ctx, 0, 0, 12, LIQUID.milk));
+  } else if (kind === 'cocoa') {
+    for (let i = 0; i < 3; i++) {
+      const drop = clamp(k * 1.6 - i * 0.3);
+      if (!drop) continue;
+      const y = -36 + (i === 1 ? 15 : 21) * drop * drop;
+      const s = clamp(drop * 3);
+      at(ctx, (i - 1) * 10, y, s, s, (i - 1) * 0.35, () => box(ctx, -5, -5, 10, 10, 3, LIQUID.milk, '#dba281', 1.5));
+    }
+  } else if (kind === 'strong') {
+    for (const x of [-7, 7]) line(ctx, [[x, -18], [x - 10, -21, x + 9, -27, x, -18 - 17 * k]], LIQUID.milk, 4 * k);
+  } else {
+    ell(ctx, 0, -17, 15 * k, 6 * k, null, '#ffc16e', 4 * (1 - k) + 1);
   }
-  for (const d of [-1, 1]) {
+}
+
+// 杯子一离开托盘，注液和收尾随即消失。先看见液面上升，再过渡到原图。
+function pour(ctx, kind, k) {
+  const fill = clamp(k / 0.48);
+  const top = 22 - fill * 39;
+  const color = LIQUID[kind];
+  shape(ctx, [[-17, 27], [-22, -17], [22, -17], [17, 27], [0, 34, -17, 27]], '#fffaf0', INK, 4);
+  ell(ctx, 0, -17, 22, 9, '#eed4b6', INK, 4);
+  const half = 13 + fill * 6;
+  shape(ctx, [[-13, 24], [-half, top], [half, top], [13, 24], [0, 29, -13, 24]], color);
+  ell(ctx, 0, top, half, 3 + 4 * fill, color);
+  if (fill < 1) {
     const arc = Math.sin(fill * Math.PI);
-    if (arc > 0) ell(ctx, d * (17 + 12 * fill), -11 - 12 * arc, 3 * arc, 5 * arc, color, null, 0, d * 0.4);
+    const stream = kind === 'latte' && fill > 0.55 ? LIQUID.milk : color;
+    const width = (kind === 'strong' ? 6 : 9) * clamp((1 - fill) * 5);
+    for (const offset of kind === 'strong' ? [-7, 7] : [0]) {
+      const x = offset + arc * 4;
+      line(ctx, [[x, -36], [x, -25, offset, top]], stream, width);
+      line(ctx, [[x - 1, -35], [x - 1, -25, offset - 1, top]], '#ffdb96', width * 0.24);
+    }
+    for (const d of [-1, 1]) ell(ctx, d * (17 + 12 * fill), -11 - 12 * arc, 3 * arc, 5 * arc, color, null, 0, d * 0.4);
+  } else {
+    finishDrink(ctx, kind, clamp((k - 0.48) / 0.23));
   }
 }
 
@@ -75,16 +99,24 @@ function drawTray(ctx, rects, day, t, a) {
     if (!panel(ctx, hot ? 'slot-hot' : 'slot', r.x - 2, r.y - 4, r.w + 4, r.h + 8, 44, 0.62)) box(ctx, r.x, r.y, r.w, r.h, 14, hot ? '#ffe37a' : '#dfe5e8', hot ? '#d9705f' : '#747c86', 4);
     if (!cup) continue;
     const x = r.x + r.w / 2 + shake;
-    const y = r.y + r.h / 2 + 2;
+    // Feed 的格子更矮，杯底回弹时也要留在格内。
+    const compact = r.h < 90;
+    const y = r.y + r.h / 2 + (compact ? 0 : 2);
     const k = 1 - (a.pour[r.at] || 0);
-    if (k < 0.6) {
-      at(ctx, x, y, 1, 1, 0, () => pour(ctx, cup.kind, k));
-      continue;
+    const pulse = hot ? wave(t, 11, r.at) * 0.05 : 0;
+    if (k === 1) {
+      itemIcon(ctx, cup, x, y, 1.12 * (1 + pulse));
+    } else {
+      const reveal = clamp((k - 0.7) / 0.3);
+      const pop = 1 + (compact ? 0.065 : 0.13) * Math.sin(reveal * Math.PI) + pulse * reveal;
+      at(ctx, x, y, pop, pop, 0, () => {
+        if (reveal < 0.5) pour(ctx, cup.kind, k);
+        if (!reveal) return;
+        star(ctx, 23, -18 - reveal * 10, 11 * Math.sin(reveal * Math.PI), '#fff6d8', reveal);
+        ctx.globalAlpha *= clamp(reveal * 2);
+        itemIcon(ctx, cup, 0, 0, 1.12);
+      });
     }
-    const reveal = (k - 0.6) / 0.4;
-    const pop = 0.8 + backOut(reveal) * 0.2 + (hot ? wave(t, 11, r.at) * 0.05 : 0);
-    itemIcon(ctx, cup, x, y, 1.12 * pop);
-    if (reveal < 1) star(ctx, x + 24, y - 20 - reveal * 12, 13 * Math.sin(reveal * Math.PI), '#fff6d8', reveal);
   }
 }
 

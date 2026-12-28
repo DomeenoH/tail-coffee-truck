@@ -162,6 +162,51 @@ async function checkZones(p, scene, label) {
   check(`${label} ${scene} 控件避让与大小`, bad.length === 0, bad.join('；'));
 }
 
+// 固定时钟，在独立画布用真实贴图和缺图降级各画一次。与空托盘比较能抓到回弹越界。
+async function checkPour(p, label, withArt) {
+  const issue = await p.page.evaluate(async (expectArt) => {
+    const { hasArt } = await import('/src/art.js');
+    if (hasArt('drinks') !== expectArt) return '饮品贴图状态不符';
+    const { drawBench, benchRects } = await import('/src/bench.js');
+    const { createDay } = await import('/src/day.js');
+    for (const scene of ['feed', 'detail']) {
+      const g = PLAY.layout(scene);
+      const day = createDay({ n: 4, rand: () => 0.5, ...(scene === 'detail' ? { cards: ['tray'], up: { tray: 1 } } : {}) });
+      day.phase = 'serve';
+      const { tray } = benchRects(g, day);
+      const canvas = document.createElement('canvas');
+      const w = canvas.width = Math.ceil(g.trayMaxW) + 20;
+      const h = canvas.height = g.trayH + 20;
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      ctx.translate(w / 2, 10 - g.trayY);
+      const render = (left) => {
+        ctx.clearRect(-w / 2, g.trayY - 10, w, h);
+        drawBench(ctx, g, day, 0, { press: {}, shake: {}, pour: tray.map(() => left) });
+        return new Uint32Array(ctx.getImageData(0, 0, w, h).data.buffer);
+      };
+      const blank = render(0);
+      day.tray = tray.map((r) => ({ kind: day.plan.menu[r.at % 4] }));
+      for (const left of [1, 0.75, 0.4, 0.23, 0.15, 0.1, 0]) {
+        const pixels = render(left);
+        const seen = new Set();
+        for (let i = 0; i < pixels.length; i++) {
+          if (pixels[i] === blank[i]) continue;
+          const x = i % w;
+          const y = Math.floor(i / w);
+          const slot = tray.find((r) => x >= Math.floor(w / 2 + r.x) && x < Math.ceil(w / 2 + r.x + r.w));
+          if (!slot || y < 10 || y >= h - 10) return `${scene} 剩余 ${left} 时越界 (${x}, ${y})`;
+          seen.add(slot.at);
+        }
+        if (seen.size !== tray.length) return `${scene} 剩余 ${left} 时有空格`;
+      }
+      day.tray.fill(null);
+      if (render(0.4).some((pixel, i) => pixel !== blank[i])) return `${scene} 有残影`;
+    }
+    return '';
+  }, withArt);
+  check(`${label} 四种饮品注液、收尾、回弹均在格内，移走后清空`, !issue, issue);
+}
+
 async function feedRun(p, label) {
   const ready = await p.page.evaluate(() => window.HOST.readyAt);
   check(`${label} 首屏就绪 < 500ms`, ready < 500, `${Math.round(ready)}ms`);
@@ -316,6 +361,7 @@ const main = await open({ w: 390, h: 844 });
 await checkZones(main, 'feed', '390x844');
 await checkZones(main, 'detail', '390x844');
 await feedRun(main, '390x844');
+await checkPour(main, '有图', true);
 // 滑动、长按不能触发业务动作
 await main.page.waitForTimeout(1500);
 const cdp = await main.context.newCDPSession(main.page);
@@ -682,6 +728,7 @@ await gone.context.close();
 // 图片一张都加载不出来，也能照常做单
 const bare = await open({ w: 390, h: 844, block: '**/assets/art/**' });
 await feedRun(bare, '缺图');
+await checkPour(bare, '缺图', false);
 await bare.tap('feed', 0, 884 + 118 + 54);
 await start(bare);
 const plain = await roundRun(bare, '缺图', 60);

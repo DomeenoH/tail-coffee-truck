@@ -21,6 +21,7 @@ const URGE = ['快点快点！', '我要迟到了！', '还没好吗！', '好�
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
 export const inside = (p, r) => p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h;
 const CUT = 1.15;
+const POUR = 0.42;
 const mid = (r) => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 });
 
 export function createShop(scene) {
@@ -340,7 +341,7 @@ export function createShop(scene) {
       if (speech && (speech.left -= dt) <= 0) speech = null;
       if (speech && speech.cup && day.wants(speech.cup)) speech = null;
       for (const group of Object.values(anim)) {
-        const decay = group === anim.pour ? 3 : 7;
+        const decay = group === anim.pour ? 1 / POUR : 7;
         for (const key of Object.keys(group)) group[key] = Math.max(0, group[key] - dt * decay);
       }
       fx.tick(dt);

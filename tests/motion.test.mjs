@@ -15,12 +15,14 @@ const layout = makeLayout(390, 844, 1, null, 'detail');
 function canvas(allowMirror = false) {
   const labels = [];
   const fills = [];
+  const strokes = [];
+  const alpha = [];
   let depth = 0;
   const finite = (...args) => assert.ok(args.every(Number.isFinite));
   return {
-    globalAlpha: 1, labels, fills, get depth() { return depth; },
-    save() { depth++; }, restore() { depth--; },
-    beginPath() {}, closePath() {}, stroke() {}, fill() { fills.push(this.fillStyle); },
+    globalAlpha: 1, labels, fills, strokes, get depth() { return depth; },
+    save() { depth++; alpha.push(this.globalAlpha); }, restore() { depth--; this.globalAlpha = alpha.pop(); },
+    beginPath() {}, closePath() {}, stroke() { strokes.push(this.strokeStyle); }, fill() { fills.push(this.fillStyle); },
     moveTo: finite, lineTo: finite, arc: finite, arcTo: finite, ellipse: finite, fillRect: finite,
     quadraticCurveTo: finite, bezierCurveTo: finite, translate: finite, rotate: finite,
     scale(x, y) { finite(x, y); if (!allowMirror) assert.ok(x >= 0 && y >= 0); },
@@ -61,6 +63,27 @@ test('360×640 六格托盘在静音键上方，每格至少 40 像素，点击�
   }
 });
 
+test('四种饮品分别出现涟漪、拉花、三颗棉花糖和双股热气，渐显不影响相邻格', () => {
+  const day = createDay({ n: 4 });
+  day.phase = 'serve';
+  const render = (kind, progress) => {
+    day.tray[0] = { kind };
+    const ctx = canvas();
+    drawBench(ctx, layout, day, 0, { press: {}, shake: {}, pour: { 0: 1 - progress } });
+    assert.equal(ctx.depth, 0);
+    assert.equal(ctx.globalAlpha, 1);
+    return ctx;
+  };
+  for (const kind of day.plan.menu) {
+    for (const progress of [0, 0.25, 0.48, 0.56, 0.75, 0.85, 1]) render(kind, progress);
+  }
+  const count = (colors, color) => colors.filter((c) => c === color).length;
+  assert.equal(count(render('americano', 0.67).strokes, '#ffc16e'), 1);
+  assert.equal(count(render('latte', 0.67).fills, '#fff7ea'), count(render('latte', 0.25).fills, '#fff7ea') + 1);
+  assert.equal(count(render('cocoa', 0.67).strokes, '#dba281'), 3);
+  assert.equal(count(render('strong', 0.67).strokes, '#fff7ea'), 2);
+});
+
 test('六格托盘双响两杯可立即递出，飞杯不等动画，空格不残留注液', () => {
   const day = createDay({ cards: ['tray', 'twin', 'auto'], up: { tray: 1 }, rand: () => 0, stock: { coffee: 2, milk: 2 } });
   day.phase = 'serve';
@@ -79,7 +102,7 @@ test('六格托盘双响两杯可立即递出，飞杯不等动画，空格不�
   assert.ok(render(0.75) < mid);
   day.tick(0.016);
   assert.equal(day.served, 1);
-  assert.equal(render(0.75), render(0));
+  for (const left of [0.75, 0.4, 0.22, 0.1]) assert.equal(render(left), render(0));
 });
 
 test('满屏彩带仍能递杯、收款，清场不触发上一局回调', () => {

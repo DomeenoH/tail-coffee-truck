@@ -30,6 +30,8 @@
 
 4. 特殊客人排位。project/src/rules.js 的 inviteNpc 为前五局留出最后一位普通顾客，第六局仍由大胃王压轴。tests/rules.test.mjs 覆盖每局 50 个种子、最大可选位和无中间位。固定随机数 0.999 复现旧版前五局特殊客人压轴，修复后六局均落在倒数第二位。npm test 49/49。
 
+5. 做杯动效。project/src/bench.js 的 pour、finishDrink、drawTray 分别画出美式涟漪、拿铁拉花、热可可落糖和加浓双股萃取与热气。project/src/shop.js 把格内动画设为 0.42 秒，随时能递，双响和飞杯照常。tests/motion.test.mjs 与 tools/playtest.mjs 的 checkPour 覆盖四种饮品、缺图和清空托盘。npm test 50/50。另在 Chrome 360×640 对 Feed 四格和详情六格逐帧取样，修正 Feed 回弹时杯底最多越界 3 个设计像素的问题。有图、缺图、普通和高亮共 8 组，每组 31 帧，复测无越界与残影。样张在 review-008/frames/。
+
 ## 3. 已运行验证与真实结果
 
 基线单测 32 项，抖音模拟 61 项，Toy 模拟 15 项，4 倍降速备料和夜市各 60。这些是原版本记录。新一轮本机产物在忽略目录 `.agents_tmp/output/playwright/v1/`。
@@ -56,7 +58,7 @@
 
 以 `git status -sb`、`git log -6 --oneline`、`git ls-remote origin refs/heads/feat/xiaozhan-v1` 核对进度。每块连同交接独立提交推送。原草稿 0.0.7 已处理成功、未投稿，复核过唯一同名作品。新版本须先完成双端回归、官方 check、pack、双档模拟器，再仅更新该草稿，核实首屏校验，生成本地真机码。禁止发布、新建或重复上传。
 
-下一步补做杯动效，再对同版代码做双端回归和草稿交付。
+下一步核对同版双端回归、官方检查和双档预览，完成原草稿交付。
 
 ## 5. 关键约束与已排雷结论
 
