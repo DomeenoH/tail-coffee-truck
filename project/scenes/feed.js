@@ -2,7 +2,7 @@
 import { button, paper } from '../src/skin.js';
 import { createDay } from '../src/day.js';
 import { panel } from '../src/art.js';
-import { INK, at, line, paw, text, wave } from '../src/draw.js';
+import { INK, at, line, paw, rebound, text, wave } from '../src/draw.js';
 import { platform } from '../src/platform.js';
 import { MENU } from '../src/rules.js';
 import { session } from '../src/session.js';
@@ -37,7 +37,7 @@ export function createScene(app) {
     const r = main();
     const h = shop.day.hint();
     const label = !h ? '下一位' : h.act === 'pump' ? STATION[h.station] : h.act === 'make' ? `做${MENU[h.kind].name}` : '递出去';
-    const s = 1 + wave(t, 8) * 0.02;
+    const s = 1 + wave(t, 8) * 0.02 - rebound(pushed) * 0.045;
     at(ctx, 0, r.y + r.h / 2, s, s, 0, () => {
       if (!panel(ctx, 'button', -r.w / 2, -r.h / 2 + pushed * 5, r.w, r.h, 40, 0.8)) {
         button(ctx, -r.w / 2, -r.h / 2, r.w, r.h - 7, 36, pushed);

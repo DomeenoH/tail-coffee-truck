@@ -3,7 +3,7 @@ import { paper, ribbon, title } from './skin.js';
 import { createAmbient } from './ambient.js';
 import { balloon, money } from './art.js';
 import { benchRects, drawBench, drawPointer, itemIcon } from './bench.js';
-import { INK, at, backOut, box, clamp, easeInOut, lerp, line, shape, text, wave } from './draw.js';
+import { INK, at, backOut, box, clamp, easeInOut, lerp, line, shape, star, text, wave } from './draw.js';
 import { ENTRANCE, drawEntrance } from './entrance.js';
 import { guide, recovery } from './guide.js';
 import { KINDS } from './day.js';
@@ -29,7 +29,7 @@ export function createShop(scene) {
   const air = createAmbient();
   // 主菜单上轮流来探头的顾客。
   const crowd = Array.from({ length: 3 }, (_, i) => ({ slot: i, id: i, kind: KINDS[i * 3], t: -0.4 * i, stay: 5 + i * 1.7, mood: 'calm' }));
-  const anim = { press: {}, shake: {} };
+  const anim = { press: {}, shake: {}, pour: {} };
   let g = null;
   let day = null;
   let t = 0;
@@ -87,7 +87,7 @@ export function createShop(scene) {
     },
     cup({ at: i, kind, free, twin }) {
       speech = null;
-      press(`tray${i}`);
+      anim.pour[i] = 1;
       press(kind);
       play('pour');
       buzz();
@@ -103,7 +103,10 @@ export function createShop(scene) {
       buzz();
       const x = customer.boss ? 0 : g.slotX(customer.slot);
       fx.sparks(from.x, from.y, '#fff6d8', 5);
-      fx.toss(cup.kind, from.x, from.y, x, g.counter - 46, 78, { onLand: () => fx.hearts(x, g.head - 40) });
+      fx.toss(cup.kind, from.x, from.y, x, g.counter - 46, 76, {
+        drink: true, lift: 54, dur: 0.3,
+        onLand() { fx.ring(x, g.counter - 46); fx.hearts(x, g.head - 40); },
+      });
     },
     paid({ customer, amount, combo, luck }) {
       if (teaching && day.served === 1) speech = { str: '送完一单，自动收钱', left: 1.45 };
@@ -120,7 +123,7 @@ export function createShop(scene) {
         const heat = ['#ffe37a', '#ffb23c', '#ff7a3c', '#ff4a6a', '#d46bff'][Math.min(4, Math.floor(combo / 4))];
         fx.say(`×${combo}`, g.w * 0.08, g.sill - 150, { size: 52 + Math.min(combo, 16) * 3.4, color: heat, dur: 0.9, rise: 44 });
         // 每 5 连击放一次彩带。
-        if (combo % 5 === 0) { fx.confetti(g); play('star'); quake = 9; }
+        if (combo % 5 === 0) { fx.ring(g.w * 0.08, g.sill - 162); fx.confetti(g); play('star'); quake = 9; }
         quake = Math.max(quake, Math.min(8, combo * 0.8));
       }
     },
@@ -246,6 +249,14 @@ export function createShop(scene) {
     ctx.save();
     ctx.globalAlpha *= band;
     ribbon(ctx, g.left, g.sill - 40, g.right - g.left, 230, { top: '#e66037', bottom: '#b72f22' });
+    // 线条从两端向内收，给文字和店长留出中间位置。
+    for (const side of [-1, 1]) for (let i = 0; i < 4; i++) {
+      const edge = side < 0 ? g.left : g.right;
+      const y = g.sill + i * 54;
+      const length = 40 + 32 * (1 + wave(clock, 15, i));
+      line(ctx, [[edge, y], [edge - side * length, y + (1.5 - i) * 12]], '#ffb750', 6);
+    }
+    star(ctx, g.w * 0.38, g.sill + 2, 16 + wave(clock, 14) * 6, '#fff0b0', clock * 4);
     ctx.restore();
     drawTail(ctx, x, g.sill + 190, 216, { t: clock, mood: 'happy', show: 0.86 });
     at(ctx, g.w * 0.17, g.sill + 72, backOut(clamp(age * 6)) * clamp(cut * 8), backOut(clamp(age * 6)), -0.08, () => {
@@ -309,7 +320,10 @@ export function createShop(scene) {
       bump = Math.max(0, bump - dt * 5);
       if (speech && (speech.left -= dt) <= 0) speech = null;
       if (speech && speech.cup && day.wants(speech.cup)) speech = null;
-      for (const group of Object.values(anim)) for (const key of Object.keys(group)) group[key] = Math.max(0, group[key] - dt * 7);
+      for (const group of Object.values(anim)) {
+        const decay = group === anim.pour ? 3 : 7;
+        for (const key of Object.keys(group)) group[key] = Math.max(0, group[key] - dt * decay);
+      }
       fx.tick(dt);
       if (!day) { tickCrowd(dt); return; }
       day.tick(dt);

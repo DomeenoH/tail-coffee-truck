@@ -1,7 +1,7 @@
 // 主菜单和它的两页：永久升级、卡牌图鉴。只负责画和给出点按区域，买和开张由 detail.js 处理。
 import { button, key, paper, seal, title } from './skin.js';
 import { panel } from './art.js';
-import { INK, at, backOut, clamp, ell, line, star, text, wave } from './draw.js';
+import { INK, at, backOut, clamp, ell, line, rebound, star, text, wave } from './draw.js';
 import { boneIcon, glyph } from './glyphs.js';
 import { CARDS, COMBOS, TREAT, UPGRADES, levelOf, priceOf } from './rogue.js';
 import { ROUNDS } from './rules.js';
@@ -26,7 +26,7 @@ export const buyRect = { act: 'buy', x: -170, y: 960, w: 340, h: 112 };
 export const backRect = { act: 'back', x: -262, y: 14, w: 100, h: 100 };
 
 function plate(ctx, r, skin, press, body) {
-  const s = 1 - press * 0.06;
+  const s = 1 - rebound(press) * 0.06;
   at(ctx, r.x + r.w / 2, r.y + r.h / 2, s, s, 0, () => {
     if (!panel(ctx, skin, -r.w / 2, -r.h / 2, r.w, r.h, 40, 0.8)) {
       const face = skin === 'button' ? button : key;
@@ -114,7 +114,8 @@ export function drawUpgrades(ctx, g, { save, t, age, press, picked, bump }) {
     const { max } = UPGRADES[r.key];
     const price = priceOf(save.up, r.key);
     tile(ctx, r, i, age, picked === r.key, price === null ? '#ffd97a' : '#fff6e2', () => {
-      glyph(ctx, r.key, 0, -36 + (picked === r.key ? wave(t, 6) * 3 : 0), 84, 'upgrade');
+      const bounce = Math.sin((press[`bought-${r.key}`] || 0) * Math.PI);
+      glyph(ctx, r.key, 0, -36 - bounce * 7 + (picked === r.key ? wave(t, 6) * 3 : 0), 84 + bounce * 12, 'upgrade');
       for (let k = 0; k < max; k++) ell(ctx, (k - (max - 1) / 2) * 20, 26, 7, 7, k < level ? '#ff8a3c' : '#e2d3c0', INK, 3);
       if (price === null) { star(ctx, 0, 62, 20, '#ff8a3c'); return; }
       boneIcon(ctx, -24, 62, 34);

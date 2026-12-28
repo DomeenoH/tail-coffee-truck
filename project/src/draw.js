@@ -7,6 +7,8 @@ export const lerp = (a, b, t) => a + (b - a) * t;
 export const easeOut = (t) => 1 - (1 - clamp(t)) ** 3;
 export const easeInOut = (t) => { const k = clamp(t); return k * k * (3 - 2 * k); };
 export const backOut = (t) => { const k = clamp(t) - 1; return 1 + 2.7 * k * k * k + 1.7 * k * k; };
+// 按下时为 1，释放时轻轻越过原位一次，最后精确归零。
+export const rebound = (press) => press ? press * Math.cos((1 - press) * Math.PI) : 0;
 export const wave = (t, speed, phase = 0) => Math.sin(t * speed + phase);
 
 let family = 'sans-serif';

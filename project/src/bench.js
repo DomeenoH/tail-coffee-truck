@@ -1,7 +1,7 @@
 // 台面：出餐格、饮品键、两台机器。备料时机器占满整个台面。点按区域和画面用同一份矩形。
 import { gradient, key, progress, surface } from './skin.js';
 import { blit, icon, panel, sizeOf } from './art.js';
-import { INK, at, box, clamp, ell, heart, line, shape, text, wave } from './draw.js';
+import { INK, at, backOut, box, clamp, ell, heart, line, rebound, shape, star, text, wave } from './draw.js';
 import { MENU } from './rules.js';
 
 const LIQUID = { americano: '#6b3d26', latte: '#d9ab7c', cocoa: '#9b5040', strong: '#8a5430', milk: '#fff7ea' };
@@ -37,6 +37,28 @@ export function itemIcon(ctx, item, x, y, s) {
   });
 }
 
+// 在格内注入饮品，随后露出成品。杯子一离开托盘，动画随即消失。
+function pour(ctx, kind, k) {
+  const fill = clamp(k / 0.6);
+  const top = 23 - fill * 33;
+  const color = LIQUID[kind];
+  shape(ctx, [[-15, 28], [-21, -14], [21, -14], [15, 28]], '#fffaf0', INK, 5);
+  const half = 12 + fill * 5;
+  shape(ctx, [[-12, 25], [-half, top], [half, top], [12, 25]], color);
+  ell(ctx, 0, top, half, 4, MENU[kind].milk && fill > 0.75 ? LIQUID.milk : color);
+  ell(ctx, 0, -14, 21, 5, null, INK, 3);
+  const w = 8 * clamp((1 - fill) * 6);
+  if (w > 0) {
+    const x = Math.sin(fill * Math.PI) * 6;
+    line(ctx, [[x, -38], [x, -24, 0, top]], color, w);
+    line(ctx, [[x - 1, -37], [x - 1, -26, -1, top]], '#ffdb96', w * 0.25);
+  }
+  for (const d of [-1, 1]) {
+    const arc = Math.sin(fill * Math.PI);
+    if (arc > 0) ell(ctx, d * (17 + 12 * fill), -11 - 12 * arc, 3 * arc, 5 * arc, color, null, 0, d * 0.4);
+  }
+}
+
 function drawTray(ctx, rects, day, t, a) {
   if (!rects.length) return;
   const first = rects[0];
@@ -48,8 +70,17 @@ function drawTray(ctx, rects, day, t, a) {
     const shake = wave(t, 60) * 6 * (a.shake[`tray${r.at}`] || 0);
     if (!panel(ctx, hot ? 'slot-hot' : 'slot', r.x - 2, r.y - 4, r.w + 4, r.h + 8, 44, 0.62)) box(ctx, r.x, r.y, r.w, r.h, 14, hot ? '#ffe37a' : '#dfe5e8', hot ? '#d9705f' : '#747c86', 4);
     if (!cup) continue;
-    const pop = 1 + (a.press[`tray${r.at}`] || 0) * 0.35 + (hot ? wave(t, 11, r.at) * 0.05 : 0);
-    itemIcon(ctx, cup, r.x + r.w / 2 + shake, r.y + r.h / 2 + 2, 1.12 * pop);
+    const x = r.x + r.w / 2 + shake;
+    const y = r.y + r.h / 2 + 2;
+    const k = 1 - (a.pour[r.at] || 0);
+    if (k < 0.6) {
+      at(ctx, x, y, 1, 1, 0, () => pour(ctx, cup.kind, k));
+      continue;
+    }
+    const reveal = (k - 0.6) / 0.4;
+    const pop = 0.8 + backOut(reveal) * 0.2 + (hot ? wave(t, 11, r.at) * 0.05 : 0);
+    itemIcon(ctx, cup, x, y, 1.12 * pop);
+    if (reveal < 1) star(ctx, x + 24, y - 20 - reveal * 12, 13 * Math.sin(reveal * Math.PI), '#fff6d8', reveal);
   }
 }
 
@@ -57,7 +88,7 @@ function drawKeys(ctx, rects, day, t, a) {
   for (const r of rects) {
     const need = MENU[r.kind];
     const ready = day.stock.coffee >= need.coffee && day.stock.milk >= need.milk;
-    const drop = (a.press[r.kind] || 0) * 8;
+    const drop = rebound(a.press[r.kind]) * 8;
     const cx = r.x + r.w / 2 + wave(t, 60) * 7 * (a.shake[r.kind] || 0);
     if (!panel(ctx, ready ? 'key' : 'key-off', r.x, r.y + drop * 0.6, r.w, r.h, 40, 0.7)) {
       key(ctx, r.x, r.y + drop * 0.6, r.w, r.h - 6, 20, 0, ready ? {} : { top: '#e1d6c7', bottom: '#ab998b' });
@@ -113,9 +144,10 @@ function drawPump(ctx, r, day, t, a) {
   const prep = day.phase === 'prep';
   const ratio = clamp(day.prog[r.station] / day.stats.taps[r.station]);
   const press = a.press[r.station] || 0;
+  const squeeze = rebound(press);
   const stock = day.stock[r.station];
   const cx = r.x + r.w / 2 + (press ? wave(t, 90) * 4 * press : 0) + wave(t, 60) * 8 * (a.shake[r.station] || 0);
-  at(ctx, cx, r.y + r.h, 1 + press * 0.05, 1 - press * 0.07, 0, () => {
+  at(ctx, cx, r.y + r.h, 1 + squeeze * 0.05, 1 - squeeze * 0.07, 0, () => {
     const x = -r.w / 2;
     const y = -r.h;
     if (day.fever > 0) box(ctx, x - 7, y - 7, r.w + 14, r.h + 14, 34, `rgba(255,220,80,${(0.65 + wave(t, 22) * 0.3).toFixed(3)})`);
@@ -127,7 +159,7 @@ function drawPump(ctx, r, day, t, a) {
     const barY = small ? y + 12 : wide ? -44 : -100;
     if (!small) {
       const tall = barY - y - 24;
-      at(ctx, wide ? x + r.w * 0.34 : 0, barY - 10, 1 + press * 0.1, 1 - press * 0.12, press ? wave(t, 70) * 0.05 : 0, () => {
+      at(ctx, wide ? x + r.w * 0.34 : 0, barY - 10, 1 + squeeze * 0.1, 1 - squeeze * 0.12, wave(t, 70) * 0.05 * press, () => {
         if (drawMachine(ctx, r.station, day, press, wide ? r.w * 0.6 : r.w - 56, tall)) return;
         const s = Math.min(tall, r.w * (wide ? 0.56 : 0.84)) / 122;
         if (r.station === 'coffee') brewer(ctx, s); else jug(ctx, s, ratio);
@@ -142,7 +174,7 @@ function drawPump(ctx, r, day, t, a) {
   });
 }
 
-// a: { press: {键: 0..1}, shake: {键: 0..1} }
+// a 存按压、摇晃与每格注液的剩余比例。
 export function drawBench(ctx, g, day, t, a) {
   const { tray, keys, machines } = benchRects(g, day);
   drawTray(ctx, tray, day, t, a);

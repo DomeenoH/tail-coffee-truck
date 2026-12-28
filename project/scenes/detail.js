@@ -176,6 +176,7 @@ export function createScene(app) {
     play('buy');
     buzz();
     bump = 1;
+    press[`bought-${chosen}`] = 1;
     shop.fx.sparks(r.x + r.w / 2, r.y + 60, '#ffe37a', 16);
     shop.fx.hearts(r.x + r.w / 2, r.y + 20);
     if (priceOf(save().up, chosen) === null) { play('star'); shop.fx.confetti(shop.layout); }

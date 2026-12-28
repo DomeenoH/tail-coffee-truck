@@ -1,4 +1,5 @@
 // 粒子、飘字、金币。数量有硬上限，长时间玩也不会涨。
+import { itemIcon } from './bench.js';
 import { icon, money } from './art.js';
 import { at, backOut, clamp, easeInOut, ell, heart, lerp, star, text } from './draw.js';
 
@@ -6,7 +7,11 @@ const MAX = 90;
 
 export function createFx() {
   let items = [];
-  const add = (item) => { if (items.length < MAX) items.push({ t: 0, ...item }); };
+  // 彩带和烟雾给递杯、收款和连击字留出位置。
+  const add = (item) => {
+    const limit = item.drink || item.onLand || item.type === 'text' ? MAX : MAX - 10;
+    if (items.length < limit) items.push({ t: 0, ...item });
+  };
   const spread = (n, make) => { for (let i = 0; i < n; i++) add(make(i, Math.random(), Math.random())); };
 
   return {
@@ -26,10 +31,10 @@ export function createFx() {
     // 机器出料、收钱时闪一下；图没到就不溅，还有烟雾顶着。
     splash(name, x, y, size) { add({ type: 'splash', name, x, y, size, dur: 0.32, turn: name === 'coins' ? 0 : Math.random() * 6 }); },
     coins(x, y, tx, ty, n, onLand) {
-      for (let i = 0; i < n; i++) add({ type: 'coin', x: x + (Math.random() - 0.5) * 70, y, tx, ty, size: 19, dur: 0.62, delay: i * 0.07, lift: 60 + Math.random() * 80, onLand: i === n - 1 ? onLand : null });
+      for (let i = 0; i < n; i++) add({ type: 'coin', x: x + (Math.random() - 0.5) * 70, y, tx, ty, size: 19, dur: 0.62, delay: i * 0.035, lift: 60 + Math.random() * 80, onLand: i === n - 1 ? onLand : null });
     },
     // 从一处抛到另一处：递杯、出料。
-    toss(name, x, y, tx, ty, size, { dur = 0.34, lift = 90, onLand = null } = {}) { add({ type: 'toss', name, x, y, tx, ty, size, dur, lift, onLand }); },
+    toss(name, x, y, tx, ty, size, { dur = 0.34, lift = 90, onLand = null, drink = false } = {}) { add({ type: 'toss', name, drink, x, y, tx, ty, size, dur, lift, onLand }); },
     say(str, x, y, { size = 38, color = '#fffdf6', outline = '#5a3a2e', dur = 1.1, rise = 56, max = 0 } = {}) {
       add({ type: 'text', str, x, y, size, color, outline, dur, rise, max });
     },
@@ -68,10 +73,18 @@ export function createFx() {
         else if (p.type === 'chip') at(ctx, x + Math.sin(p.t * 4 + p.size) * 18, y, 1, Math.cos(p.t * 9 + p.size), p.t * 3, () => { ctx.fillStyle = p.color; ctx.fillRect(-p.size, -p.size / 2, p.size * 2, p.size); });
         else if (p.type === 'toss') {
           const e = easeInOut(k);
-          icon(ctx, p.name, lerp(p.x, p.tx, e), lerp(p.y, p.ty, e) - Math.sin(k * Math.PI) * p.lift, p.size * (1 + Math.sin(k * Math.PI) * 0.35), 1, Math.sin(k * Math.PI * 2) * 0.35);
+          const arc = 4 * k * (1 - k);
+          const tx = lerp(p.x, p.tx, e);
+          const ty = lerp(p.y, p.ty, e) - arc * p.lift;
+          const rot = Math.sin(k * Math.PI * 2) * (p.drink ? 0.16 : 0.35);
+          if (p.drink) {
+            const s = p.size / 64 * (1 + arc * 0.14 - k * 0.18);
+            ell(ctx, tx, lerp(p.y, p.ty, e) + 30, 26 - 10 * arc, 6, 'rgba(81,38,13,.2)');
+            at(ctx, tx, ty, s, s, rot, () => itemIcon(ctx, { kind: p.name }, 0, 0, 1));
+          } else icon(ctx, p.name, tx, ty, p.size * (1 + arc * 0.35), 1, rot);
         } else if (p.type === 'coin') {
           const e = easeInOut(k);
-          money(ctx, lerp(p.x, p.tx, e), lerp(p.y, p.ty, e) - Math.sin(k * Math.PI) * p.lift, p.size, p.t * 14);
+          money(ctx, lerp(p.x, p.tx, e), lerp(p.y, p.ty, e) - Math.sin(k * Math.PI) * p.lift, p.size * (1 - 0.4 * e), p.t * 14);
         } else if (p.type === 'text') {
           const s = backOut(clamp(k * 5));
           at(ctx, p.x, p.y - p.rise * k, s, s, 0, () => text(ctx, p.str, 0, 0, p.size, p.color, { outline: p.outline, width: 9, max: p.max }));

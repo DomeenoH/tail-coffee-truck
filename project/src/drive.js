@@ -1,6 +1,6 @@
 // 换局转场：咖啡色幕布先合上，尾巴的小车开过去把它推走。发动机一直在抖。
 import { sprite } from './art.js';
-import { INK, box, clamp, easeInOut, ell, lerp, paw, shape, wave } from './draw.js';
+import { INK, box, clamp, easeInOut, ell, lerp, line, paw, shape, wave } from './draw.js';
 
 const TALL = 236;
 const WAVES = 9;
@@ -47,6 +47,12 @@ export function drawDrive(ctx, g, k, t) {
     ell(ctx, x - 215 - p * 90, y - 26 - p * 34, 10 + p * 22, 10 + p * 22, `rgba(255,250,240,${(0.8 * (1 - p)).toFixed(3)})`);
   }
   ell(ctx, x, y - 2, 200, 13, 'rgba(60,34,22,.3)');
-  const shake = wave(t, 74) * 3.2;
+  const hop = Math.sin(k * Math.PI) ** 2;
+  for (let i = 0; i < 3; i++) {
+    const sx = x - 200 - ((k * 3 + i * 0.46) % 1) * 64;
+    const sy = y - 52 - i * 31;
+    line(ctx, [[sx - hop * (54 + i * 13), sy], [sx, sy]], 'rgba(255,241,204,.8)', 5);
+  }
+  const shake = wave(t, 74) * 3.2 - hop * 10;
   if (!sprite(ctx, 'side', x, y + shake, TALL, { rot: wave(t, 61) * 0.006 })) plainVan(ctx, x, y + shake);
 }

@@ -2,7 +2,7 @@
 import { COLORS, button, key, paper, ribbon, seal, shadow, surface, title } from './skin.js';
 import { money, panel } from './art.js';
 import { itemIcon } from './bench.js';
-import { INK, at, backOut, box, clamp, easeOut, ell, line, shape, text, wave } from './draw.js';
+import { INK, at, backOut, box, clamp, easeInOut, easeOut, ell, line, paw, shape, star, text, wave } from './draw.js';
 import { boneIcon, glyph } from './glyphs.js';
 import { RARE } from './menu.js';
 import { CARDS, COMBOS, combosOf } from './rogue.js';
@@ -46,15 +46,26 @@ const GLOW = [null, '#5fb4e6', '#ffb52e'];
 
 function drawCard(ctx, r, { cards, age, i, t, picked }) {
   const chosen = picked === r.key;
-  const s = backOut(clamp((age - 0.35 - i * 0.14) * 4)) * (chosen ? 1.06 : picked ? 0.94 : 1);
-  if (s <= 0) return;
+  // 三张卡按顺序从背面翻开，最后一张也在防误触期结束前落定。
+  const elapsed = age - 0.26 - i * 0.14;
+  if (elapsed <= 0) return;
+  const turn = easeInOut((elapsed - 0.1) / 0.32);
+  const width = Math.max(0.018, Math.abs(Math.cos(turn * Math.PI)));
+  const s = backOut(elapsed / 0.25) * (chosen ? 1.06 : picked ? 0.94 : 1);
   const card = CARDS[r.key];
   const tilt = card.rare === 2 ? wave(t, 2.6, i) * 0.008 : 0;
   ctx.globalAlpha = picked && !chosen ? 0.45 : 1;
-  at(ctx, 0, r.y + r.h / 2, s, s, tilt, () => {
+  at(ctx, 0, r.y + r.h / 2, s * width, s, tilt, () => {
     const x = -r.w / 2;
     const y = -r.h / 2;
     shadow(ctx, x, y, r.w, r.h, 30);
+    if (turn < 0.5) {
+      paper(ctx, x, y, r.w, r.h, 30, { top: COLORS.tealTop, bottom: COLORS.tealBottom, shadow: false });
+      box(ctx, x + 14, y + 14, r.w - 28, r.h - 28, 20, null, '#fff0c7', 4);
+      paw(ctx, 0, 0, 56, '#fff0c7');
+      for (const d of [-1, 1]) star(ctx, d * 132, 0, 19, '#ffe37a');
+      return;
+    }
     if (card.rare) box(ctx, x - 7, y - 7, r.w + 14, r.h + 14, 34, GLOW[card.rare]);
     if (!panel(ctx, chosen || card.rare === 2 ? 'card-gold' : 'card', x, y, r.w, r.h, 44, 0.8)) paper(ctx, x, y, r.w, r.h, 30, { top: RARE[card.rare], bottom: GLOW[card.rare] || COLORS.paperBottom, shadow: false });
     if (card.rare === 2) {
