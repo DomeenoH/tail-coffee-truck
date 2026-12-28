@@ -137,6 +137,9 @@ async function checkZones(p, scene, label) {
       : [...PLAY.all(s, day), ...PLAY.all(s, { ...day, phase: 'prep' }), ...Object.entries(PLAY.panels.endRects).map(([act, r]) => ({ ...r, act })), { ...PLAY.panels.rerollRect, act: '洗牌' }, { ...PLAY.panels.homeRect, act: '回菜单' },
         ...PLAY.menu.menuRects({ hard: 3, run: { on: false } }, true), ...PLAY.menu.upRects(), ...PLAY.menu.dexRects(), PLAY.menu.buyRect, PLAY.menu.backRect,
         ...PLAY.cards(['quick', 'keep', 'greed']).map((c) => ({ act: c.key, ...c })), { act: '顶栏', x: -g.w / 2, y: 0, w: g.w, h: 100 }];
+    if (s === 'detail') {
+      for (const tray of [5, 6]) list.push(...PLAY.all(s, { ...day, stats: { tray } }).filter((r) => r.act === 'serve'));
+    }
     list.push({ act: '顾客区', x: -g.w / 2, y: g.bubble, w: g.w, h: g.counter - g.bubble });
     const out = [];
     for (const r of list) {

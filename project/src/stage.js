@@ -9,7 +9,7 @@ export const PLANS = {
 };
 
 // 从宿主快照里找一块左右对称、避开所有原生控件、能把内容放得最大的矩形（逻辑像素）。
-export function safeBox(width, height, snapshot, scene) {
+export function safeBox(width, height, snapshot, scene, band = null) {
   const plan = PLANS[scene];
   const detail = scene === 'detail';
   const cx = width / 2;
@@ -28,6 +28,11 @@ export function safeBox(width, height, snapshot, scene) {
     bottom: safeArea.bottom,
   };
   for (const a of avoidAreas) {
+    // 托盘高度已定，只避让同一行的原生控件，不能为了加宽再移动整屏。
+    if (band) {
+      if (a.bottom > band.top && a.top < band.bottom) r.half = Math.min(r.half, Math.max(cx - a.right, a.left - cx) - 6);
+      continue;
+    }
     const hit = a.bottom > r.top && a.top < r.bottom && a.right > cx - r.half && a.left < cx + r.half;
     if (!hit) continue;
     r = [
@@ -46,7 +51,11 @@ export function makeLayout(width, height, dpr, snapshot, scene) {
   // 竖屏多出来的高度都给狂点的机器，越大越好点。
   const spare = scene === 'detail' ? Math.min(170, (safe.bottom - safe.top) / k - plan.h) : 0;
   const oy = safe.top + ((safe.bottom - safe.top) - (plan.h + spare) * k) * (scene === 'feed' ? 0.7 : 0.5);
+  const traySafe = scene === 'detail' ? safeBox(width, height, snapshot, scene, {
+    top: oy + (plan.trayY - 4) * k, bottom: oy + (plan.trayY + plan.trayH + 4) * k,
+  }) : safe;
   return {
+    minTap: 41 / k, trayMaxW: Math.max(plan.w, traySafe.half * 2 / k - 4),
     ...plan, machH: plan.machH + spare, scene, k: k * dpr, ox: (width / 2) * dpr, oy: oy * dpr,
     left: -width / 2 / k, right: width / 2 / k, top: -oy / k, bottom: (height - oy) / k,
     slotX: (slot) => [0, -1, 1][slot] * (plan.w / 3),

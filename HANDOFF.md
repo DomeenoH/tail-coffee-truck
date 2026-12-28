@@ -26,6 +26,8 @@
 
 2. 结算入口。project/scenes/detail.js 的 toMenu 可直接打开永久升级，project/src/panels.js 的 endRects.up 对应右键。tools/playtest.mjs 验证画布上的磨豆机及返回后的开张，tools/playtest_bili.mjs 覆盖从升级页返回后看榜。npm test 48/48，Chrome 打烊后直达升级和返回 2/2，截图在 upgrade/。
 
+3. 小屏六格托盘。project/src/stage.js 的 safeBox 和 makeLayout 单算托盘在当前高度的可用宽度，project/src/bench.js 的 benchRects 统一绘制与点按。tests/motion.test.mjs 新增三档像素比验证，tools/playtest.mjs 扩到四、五、六格。npm test 49/49。Chrome 360×640 每格从 35.6 增至 41 CSS 像素，六格逐杯清空。360、390、393 无快照、430 四档控件检查通过。
+
 ## 3. 已运行验证与真实结果
 
 基线单测 32 项，抖音模拟 61 项，Toy 模拟 15 项，4 倍降速备料和夜市各 60。这些是原版本记录。新一轮本机产物在忽略目录 `.agents_tmp/output/playwright/v1/`。
@@ -52,7 +54,7 @@
 
 以 `git status -sb`、`git log -6 --oneline`、`git ls-remote origin refs/heads/feat/xiaozhan-v1` 核对进度。每块连同交接独立提交推送。原草稿 0.0.7 已处理成功、未投稿，复核过唯一同名作品。新版本须先完成双端回归、官方 check、pack、双档模拟器，再仅更新该草稿，核实首屏校验，生成本地真机码。禁止发布、新建或重复上传。
 
-接着修六格触控及特殊客人排位，再补做杯动效。
+下一步修特殊客人排位，再补做杯动效。
 
 ## 5. 关键约束与已排雷结论
 

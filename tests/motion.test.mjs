@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { drawBench } from '../project/src/bench.js';
+import { benchRects, drawBench } from '../project/src/bench.js';
 import { createDay } from '../project/src/day.js';
 import { rebound } from '../project/src/draw.js';
 import { createFx } from '../project/src/fx.js';
@@ -44,6 +44,20 @@ test('翻卡不镜像文字，三张卡在解锁前依次亮明', () => {
     drawPick(ctx, layout, { run, age, t: age, picked: null });
     assert.deepEqual(ctx.labels.filter((s) => names.includes(s)), names.slice(0, n));
     assert.equal(ctx.depth, 0);
+  }
+});
+
+test('360×640 六格托盘在静音键上方，每格至少 40 像素，点击不重叠', () => {
+  const snapshot = { safeArea: { left: 16, right: 344, top: 92, bottom: 606 }, avoidAreas: [{ left: 300, right: 360, top: 550, bottom: 606 }] };
+  const day = createDay({ cards: ['tray'], up: { tray: 1 } });
+  day.phase = 'serve';
+  for (const dpr of [1, 2, 3]) {
+    const g = makeLayout(360, 640, dpr, snapshot, 'detail');
+    const { tray, machines } = benchRects(g, day);
+    assert.equal(tray.length, 6);
+    assert.ok(tray.every((r, i) => Math.min(r.w, r.h) * g.k / dpr >= 40 && (!i || r.x > tray[i - 1].x + tray[i - 1].w)));
+    assert.ok((g.ox + (tray[5].x + tray[5].w) * g.k) / dpr <= 316);
+    assert.ok((g.ox + (machines[1].x + machines[1].w) * g.k) / dpr <= 300);
   }
 });
 

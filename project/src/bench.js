@@ -17,7 +17,11 @@ export function benchRects(g, day) {
   const machines = row(left, y, g.w, g.machY + g.machH - y, 2, 12)
     .map((r, i) => ({ ...r, act: 'pump', station: i ? 'milk' : 'coffee' }));
   if (prep) return { tray: [], keys: [], machines };
-  const tray = row(left, g.trayY, g.w, g.trayH, day.stats.tray, 7).map((r, i) => ({ ...r, act: 'serve', at: i }));
+  const n = day.stats.tray;
+  const minWidth = g.scene === 'detail' ? n * g.minTap : 0;
+  const trayW = Math.min(g.trayMaxW, Math.max(g.w, minWidth + 7 * (n - 1)));
+  const gap = Math.max(0, Math.min(7, (trayW - minWidth) / (n - 1)));
+  const tray = row(-trayW / 2, g.trayY, trayW, g.trayH, n, gap).map((r, i) => ({ ...r, act: 'serve', at: i }));
   if (g.scene === 'feed') return { tray, keys: [], machines };
   const keys = row(left, g.keyY, g.w, g.keyH, day.plan.menu.length, 8).map((r, i) => ({ ...r, act: 'make', kind: day.plan.menu[i] }));
   return { tray, keys, machines };
