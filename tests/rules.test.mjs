@@ -243,10 +243,17 @@ test('特殊客人低频出现，一局最多一位，不打头也不压轴', ()
   const share = rolls.filter(Boolean).length / rolls.length;
   assert.ok(Math.abs(share - NPC.chance) < 0.04);
   assert.deepEqual([...new Set(rolls.filter(Boolean).map((npc) => npc.name))].sort(), Object.values(NPCS).map((npc) => npc.name).sort());
-  for (let seed = 0; seed < 50; seed++) {
-    const orders = makeOrders(random(seed), PLANS[5], PLANS[5].guests, npcAt('xingsui', 1));
-    assert.equal(orders.filter((order) => order.npc).length, 1);
-    assert.ok(!orders[0].npc && !orders[orders.length - 1].npc);
+  for (const plan of PLANS) {
+    for (let seed = 0; seed < 50; seed++) {
+      const orders = makeOrders(random(seed), plan, plan.guests, npcAt('xingsui', 1));
+      assert.equal(orders.filter((order) => order.npc).length, 1);
+      assert.ok(!orders[0].npc && !orders.at(-1).npc);
+    }
+    const last = makeOrders(() => 0.999, plan, plan.guests, npcAt('xingsui', 1));
+    assert.equal(last.at(-2).npc.id, 'xingsui');
+    assert.equal(last.at(-1).boss, Boolean(plan.boss));
+    const short = makeOrders(() => 0, plan, plan.boss ? 1 : 2, npcAt('xingsui', 1));
+    assert.ok(!short.some((order) => order.npc));
   }
 });
 

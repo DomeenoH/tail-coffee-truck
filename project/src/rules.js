@@ -40,7 +40,10 @@ export function tipFor(price, patienceRatio, combo, fever, chain = 1) {
 
 // 特殊客人混在中间来，不打头也不压轴。有偏爱的只点偏爱的，先点菜单上排前面的。
 function inviteNpc(rand, plan, orders, npc) {
-  const order = orders[1 + Math.floor(rand() * (orders.length - 1))];
+  // 第六局稍后还会追加大胃王，其他局要留出最后一位普通客人。
+  const slots = orders.length - (plan.boss ? 1 : 2);
+  if (slots < 1) return;
+  const order = orders[1 + Math.floor(rand() * slots)];
   order.npc = npc;
   if (!npc.love) return;
   const love = npc.love.filter((kind) => plan.menu.includes(kind));
