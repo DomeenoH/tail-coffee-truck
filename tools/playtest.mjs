@@ -402,6 +402,32 @@ for (const event of ['rain', 'snow', 'bloom', 'night', 'feast']) {
   await w.context.close();
 }
 
+// 横幅期间不该变的东西：时间、耐心、库存、进度、台面、爆单剩余。
+const snapshot = () => { const d = PLAY.day(); return JSON.stringify([d.t, d.left, d.fever, d.heat, d.taps, d.stock, d.prog, d.tray, d.customers.map((c) => [c.st, c.patience])]); };
+
+// 爆单横幅：备料和出餐都要冻住；点机器不会把它点没，点横幅才收起
+for (const phase of ['prep', 'serve']) {
+  const f = await open({ w: 390, h: 844, start: 'detail', store: saved(4, []) });
+  await start(f);
+  await f.page.waitForTimeout(700);
+  await f.page.evaluate((to) => { const d = PLAY.day(); d.started = true; d.stock = { coffee: 9, milk: 9 }; if (to === 'serve') d.left = 0.01; }, phase);
+  await f.page.waitForTimeout(phase === 'serve' ? 2600 : 300);
+  await f.page.waitForFunction(() => !PLAY.session.shop.frozen);
+  await f.page.evaluate(() => { const d = PLAY.day(); d.heat = 0.999; d.pump('coffee'); });
+  const at = await f.page.evaluate(snapshot);
+  await f.page.waitForTimeout(250);
+  await f.shot(`freeze-fever-${phase}`);
+  for (let i = 0; i < 4; i++) await f.tap('detail', -130, 1100);
+  const held = await f.page.evaluate(snapshot) === at && await f.page.evaluate(() => PLAY.session.shop.frozen);
+  if (phase === 'prep') await f.tap('detail', 0, 460); else await f.page.waitForTimeout(1300);
+  const freed = await f.page.evaluate(() => !PLAY.session.shop.frozen);
+  const taps = await f.page.evaluate(() => PLAY.day().taps);
+  await f.tap('detail', -130, 1100);
+  const back = await f.page.evaluate((n) => PLAY.day().taps > n && PLAY.day().fever > 2, taps);
+  check(`爆单横幅 ${phase}：整局冻住，结束后接着搓`, held && freed && back && f.errors.length === 0, JSON.stringify([held, freed, back, f.errors[0]]));
+  await f.context.close();
+}
+
 // 特殊客人：真的走一遍出场、不耐烦、暴怒、开心。只改抽取概率，其余都走正式代码。
 async function meetNpc(id, label, { store, block = null, round = 4 } = {}) {
   const p = await open({ w: 390, h: 844, store: store || saved(round, []), block });
@@ -424,22 +450,29 @@ async function meetNpc(id, label, { store, block = null, round = 4 } = {}) {
     Object.assign(d, { started: true, phase: 'serve', stock: { coffee: 20, milk: 20 } });
     return { npc: d.orders[i].npc, items: d.orders[i].items.map((item) => item.kind) };
   });
-  await p.page.waitForFunction(() => PLAY.day().customers[0] && PLAY.day().customers[0].state === 'wait');
+  await p.page.waitForFunction(() => PLAY.day().customers[0]);
   const seen = await p.page.evaluate(() => { const [c] = PLAY.day().customers; window.guest = c; return { kind: c.kind, name: c.npc && c.npc.name, tag: c.npc && c.npc.tag, shout: c.shout }; });
-  if (block) return { ...p, order, seen };
+  const seated = () => p.page.waitForFunction(() => window.guest.state === 'wait');
+  if (block) { await seated(); return { ...p, order, seen }; }
   const showing = () => p.page.evaluate(() => Boolean(PLAY.session.shop.entrance));
-  // 登场时照样能做单；放着不管自己结束，点一下马上结束。
+  // 登场时整局冻住、点了没反应；放着不管自己结束，点横幅马上结束。
   const show = { on: await showing() };
+  const before = await p.page.evaluate(snapshot);
+  await p.page.waitForTimeout(250);
   await p.shot(`${label}-boss`);
-  await p.tap('detail', -200, 930);
-  show.cooking = await p.page.evaluate(() => PLAY.day().tray.some(Boolean)) && await showing();
+  await p.tap('detail', -200, 900);
+  await p.tap('detail', -130, 1100);
+  show.frozen = await p.page.evaluate(snapshot) === before && await showing();
   if (label === 'npc-xingsui') {
     await p.tap('detail', 0, 240);
     show.skipped = !(await showing());
   } else {
-    await p.page.waitForTimeout(1100);
+    await p.page.waitForTimeout(1300);
     show.ended = !(await showing());
   }
+  await seated();
+  await p.tap('detail', -200, 900);
+  show.cooking = await p.page.evaluate(() => PLAY.day().tray.some(Boolean));
   await p.shot(`${label}-calm`);
   for (const [mood, ratio] of [['tired', 0.45], ['angry', 0.2]]) {
     await p.page.evaluate((k) => { guest.patience = guest.max * k; }, ratio);
@@ -467,7 +500,7 @@ async function meetNpc(id, label, { store, block = null, round = 4 } = {}) {
 for (const [id, name] of [['shixian', '时闲'], ['xingsui', '星遂'], ['xuebicheng', '雪碧澄'], ['ruilin', '瑞凛']]) {
   const r = await meetNpc(id, `npc-${id}`);
   check(`${name} 出场、送走、记下见面`, r.seen.kind === `npc-${id}` && r.seen.name === name && r.end.state === 'happy' && r.met[id] === 1 && r.errors.length === 0, JSON.stringify([r.seen, r.order.items, r.end, r.met]));
-  check(`${name} 登场动画不挡出餐、能结束`, r.show.on && r.show.cooking && (r.show.ended || r.show.skipped), JSON.stringify(r.show));
+  check(`${name} 登场时整局冻住，结束后接着做单`, r.show.on && r.show.frozen && r.show.cooking && (r.show.ended || r.show.skipped), JSON.stringify(r.show));
   if (id === 'shixian') check('时闲只点加浓和美式，至少两杯', r.order.items.length >= 2 && r.order.items.every((k) => k === 'strong' || k === 'americano'));
   if (id === 'ruilin') check('瑞凛第一次怕生', r.seen.tag === '有点怕生');
   await r.context.close();

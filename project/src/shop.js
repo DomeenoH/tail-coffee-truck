@@ -39,9 +39,13 @@ export function createShop(scene) {
   let speech = null;
   let cut = 0;
   let entrance = null;
+  // 横幅自己的时钟：横幅出来时 t 停住，它照走。
+  let clock = 0;
   let pokes = 0;
   let reveal = 1.1;
 
+  // 爆单或特殊客人的横幅还在：整局冻住，也不收操作。
+  const frozen = () => cut > 0 || entrance !== null;
   const say = (str, left = 1.4) => { speech = { str, left }; };
   const rects = () => benchRects(g, day);
   const machine = (station) => mid(rects().machines.find((r) => r.station === station));
@@ -115,7 +119,7 @@ export function createShop(scene) {
     count() { play('hurry'); quake = 4; },
     open() { play('ring'); quake = 8; for (const x of [-1, 1]) fx.puff(x * g.w * 0.36, g.counter - 6, '#fff6e2', 6); },
     boss() { play('fever'); quake = 14; },
-    fever() { play('fever'); quake = 12; cut = CUT; },
+    fever() { play('fever'); tempo('rush'); quake = 12; cut = CUT; },
     deny({ why, station, kind, at: i }) {
       if (why === 'lack') { refuse(kind); anim.shake[station] = 1; }
       if (why === 'tray') { for (let k = 0; k < day.stats.tray; k++) refuse(`tray${k}`); }
@@ -212,15 +216,24 @@ export function createShop(scene) {
     });
   }
 
-  // 爆单开场：尾巴冲出来催。只是画面，不挡点按。
+  // 压暗底下冻住的画面，再放横幅。两个撞在一起时先爆单，后登场。
+  function drawBanner(ctx) {
+    if (!frozen()) return;
+    const [age, left] = cut > 0 ? [CUT - cut, cut] : [entrance.age, ENTRANCE - entrance.age];
+    ctx.fillStyle = `rgba(36,18,12,${(0.5 * clamp(age * 8) * clamp(left * 8)).toFixed(3)})`;
+    ctx.fillRect(g.left - 20, g.top - 20, g.right - g.left + 40, g.bottom - g.top + 40);
+    if (cut > 0) drawCut(ctx);
+    else drawEntrance(ctx, g, entrance.npc, entrance.age, clock);
+  }
+
+  // 爆单开场：尾巴冲出来催。
   function drawCut(ctx) {
-    if (cut <= 0) return;
     const age = CUT - cut;
     const x = lerp(-g.w, -g.w * 0.16, backOut(clamp(age * 5))) + (cut < 0.2 ? (0.2 - cut) * -3000 : 0);
     const band = clamp(age * 8) * clamp(cut * 8);
     ctx.fillStyle = `rgba(201,48,31,${(0.82 * band).toFixed(3)})`;
     ctx.fillRect(g.left - 20, g.sill - 40, g.right - g.left + 40, 230);
-    drawTail(ctx, x, g.sill + 190, 216, { t, mood: 'happy', show: 0.86 });
+    drawTail(ctx, x, g.sill + 190, 216, { t: clock, mood: 'happy', show: 0.86 });
     at(ctx, g.w * 0.17, g.sill + 72, backOut(clamp(age * 6)) * clamp(cut * 8), backOut(clamp(age * 6)), -0.08, () => {
       text(ctx, '爆单', 0, -36, 84, '#ffe37a', { outline: INK, width: 18 });
       text(ctx, '快点呐', 0, 46, 60, '#ffffff', { outline: INK, width: 15 });
@@ -262,20 +275,25 @@ export function createShop(scene) {
     get sky() { return day ? day.event : null; },
     get fx() { return fx; },
     get entrance() { return entrance; },
+    get frozen() { return frozen(); },
     say,
     rectFor,
     setLayout(next) { g = next; },
     close() { day = null; speech = null; cheer = 0; quake = 0; cut = 0; entrance = null; fx.clear(); },
     open(next, wait = 1.1) { reveal = wait; day = next; shown = 0; speech = null; cheer = 0; quake = 0; cut = 0; entrance = null; fx.clear(); },
     emit(type, data) { if (day && react[type]) react[type](data); },
-    shake: () => (quake > 0.2 ? [wave(t, 71) * quake, wave(t, 83, 1) * quake] : [0, 0]),
+    shake: () => (quake > 0.2 ? [wave(clock, 71) * quake, wave(clock, 83, 1) * quake] : [0, 0]),
     tick(dt) {
+      clock += dt;
+      quake *= Math.exp(-dt * 9);
+      if (frozen()) {
+        if (cut > 0) cut = Math.max(0, cut - dt);
+        else if ((entrance.age += dt) >= ENTRANCE) entrance = null;
+        return;
+      }
       t += dt;
       cheer -= dt;
       work -= dt;
-      cut = Math.max(0, cut - dt);
-      if (entrance && (entrance.age += dt) >= ENTRANCE) entrance = null;
-      quake *= Math.exp(-dt * 9);
       if (g) air.tick(dt, g, day && day.event);
       bump = Math.max(0, bump - dt * 5);
       if (speech && (speech.left -= dt) <= 0) speech = null;
@@ -313,7 +331,6 @@ export function createShop(scene) {
       air.front(ctx, g, t);
       if (!feed && !day.event) daylight(ctx, g, (day.n - 1) / 6);
       if (!feed && day.phase === 'prep') drawForecast(ctx, g, day, t, reveal);
-      if (entrance) drawEntrance(ctx, g, entrance.npc, entrance.age, t);
       day.customers.forEach((c) => (c.state === 'in' || c.state === 'wait' ? drawBubble : drawWord)(ctx, c));
       drawBench(ctx, g, day, t, anim);
       if (feed) {
@@ -325,7 +342,6 @@ export function createShop(scene) {
         drawHeat(ctx, g, day, t);
         drawHud(ctx, g, day, t, shown, bump);
       }
-      drawCut(ctx);
       if (!feed && !day.over && day.n === 1 && (day.phase === 'prep' ? day.made < 1 : day.served < 1)) {
         const r = rectFor(day.hint());
         if (r) drawPointer(ctx, r, t);
@@ -335,13 +351,18 @@ export function createShop(scene) {
         else if (hurried()) alarm(ctx, g, 0.75 + wave(t, 12) * 0.25, '225,40,25');
       }
     },
-    drawFx(ctx) { fx.draw(ctx); },
+    // 横幅压在粒子上面，不然冻住的粒子会盖住字。
+    drawFx(ctx) { fx.draw(ctx); drawBanner(ctx); },
     // Feed 的大按钮：替玩家点眼下最该点的那个。
     step() { const h = day.hint(); return h ? perform(h) : false; },
     onMachine: (p) => rects().machines.some((b) => inside(p, b)),
-    rub(p) { const m = rects().machines.find((b) => inside(p, b)); if (m) day.pump(m.station); },
+    rub(p) { if (frozen()) return; const m = rects().machines.find((b) => inside(p, b)); if (m) day.pump(m.station); },
     tap(p) {
-      if (entrance && inEntrance(p)) { entrance = null; return true; }
+      if (frozen()) {
+        // 只有点横幅本身才提前收起；狂点机器不算，免得一闪就没。
+        if (cut > 0) { if (p.y > g.sill - 40 && p.y < g.sill + 190) cut = 0; } else if (inEntrance(p)) entrance = null;
+        return false;
+      }
       const r = rects();
       const hit = [...r.tray, ...r.keys, ...r.machines].find((b) => inside(p, b));
       if (hit) return perform(hit);

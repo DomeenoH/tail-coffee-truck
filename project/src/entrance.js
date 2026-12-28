@@ -1,4 +1,4 @@
-// 特殊客人登场：斜切色带、速度线、大字报名字。只占餐车那一块，不盖顾客气泡和操作台。
+// 特殊客人登场：斜切色带、速度线、大字报名字。播放时整局冻住，由 shop.js 控制。
 import { sprite } from './art.js';
 import { at, backOut, clamp, ell, lerp, shape, text, wave } from './draw.js';
 
