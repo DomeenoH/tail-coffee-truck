@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { parseSave } from '../project/src/archive.js';
+import { guide, recovery } from '../project/src/guide.js';
 import { createDay } from '../project/src/day.js';
 import { NPC, NPCS, npcAt, rollNpc } from '../project/src/npcs.js';
 import { CARDS, COMBOS, EVENTS, HARD, OFFER, UPGRADES, combosOf, drawOffer, priceOf, rollEvent, statsFor } from '../project/src/rogue.js';
@@ -437,4 +438,40 @@ test('老存档补齐新字段；存满也不超过 B 站 1024 字节', () => {
   };
   assert.deepEqual(parseSave(JSON.stringify(full)).seen, keys);
   assert.ok(Buffer.byteLength(JSON.stringify(full)) < 1024, String(Buffer.byteLength(JSON.stringify(full))));
+});
+
+test('首局分别学会两台机器，自带料不跳步，次序可以换', () => {
+  for (const first of ['coffee', 'milk']) {
+    const { day } = setup({ stock: { coffee: 1, milk: 1 } });
+    assert.equal(guide(day).target.station, 'coffee');
+    pump(day, first, 8);
+    const second = first === 'coffee' ? 'milk' : 'coffee';
+    assert.equal(guide(day).target.station, second);
+    pump(day, second, 8);
+    assert.equal(guide(day), null);
+  }
+});
+
+test('满盘先递能送的杯，没人要只能提示，超时不能倒', () => {
+  const { day, last } = serving();
+  day.seat({ items: [item('latte')] });
+  day.tray = day.tray.map((_, id) => ({ kind: 'americano', id }));
+  assert.equal(day.make('latte'), false);
+  assert.equal(last()[1].why, 'tray');
+  assert.ok(guide(day).target.clear);
+  assert.ok(day.tray.every(Boolean));
+  day.serve(2);
+  assert.equal(recovery(day, last()[1]).target.at, 2);
+  run(day, 1.6);
+  assert.equal(day.serve(2), false);
+  assert.ok(day.tray[2]);
+  assert.equal(day.serve(2), true);
+  assert.equal(guide(day).target.station, 'coffee');
+  Object.assign(day.stock, { coffee: 1, milk: 1 });
+  assert.equal(guide(day).target.kind, 'latte');
+  day.make('latte');
+  assert.deepEqual(guide(day).target, { act: 'serve', at: 2 });
+  day.serve(2);
+  assert.ok(day.income > 0);
+  assert.equal(guide(day), null);
 });

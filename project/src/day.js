@@ -18,6 +18,7 @@ export function createDay({ rand = Math.random, emit = () => {}, n = 1, cards = 
   const day = {
     n, plan, stats, event, hard, cards: [...cards], orders, forecast: casual ? null : forecastOf(orders), allow: stats.allin ? 0 : plan.allow + stats.allow,
     phase: casual ? 'serve' : 'prep', started: casual, left: stats.prep, t: 0, over: false,
+    prepared: { coffee: false, milk: false },
     customers: [], next: 0, spawnIn: 0.4, results: [],
     stock: { coffee: (stock.coffee || 0) + stats.gift, milk: (stock.milk || 0) + stats.gift }, prog: { coffee: 0, milk: 0 }, made: 0, tray: Array(stats.tray).fill(null),
     income: 0, served: 0, lost: 0, combo: 0, bestCombo: 0, taps: 0, heat: 0, fever: 0, fevers: 0,
@@ -167,11 +168,15 @@ export function createDay({ rand = Math.random, emit = () => {}, n = 1, cards = 
     seat,
     // 眼下最该点什么：Feed 的大按钮和第一局的教学都用它。
     hint() {
-      if (day.phase === 'prep') return { act: 'pump', station: day.stock.coffee <= day.stock.milk ? 'coffee' : 'milk' };
+      if (day.phase === 'prep') {
+        const first = STATIONS.find((s) => !day.prepared[s]);
+        return { act: 'pump', station: first || (day.stock.coffee <= day.stock.milk ? 'coffee' : 'milk') };
+      }
       const at = day.tray.findIndex((cup) => cup && day.wants(cup));
       if (at >= 0) return { act: 'serve', at };
       const c = urgent()[0];
       if (!c) return null;
+      if (!day.tray.includes(null)) return { act: 'serve', at: 0, clear: true };
       const { kind } = c.items.find((item) => !item.done);
       const lack = STATIONS.find((s) => day.stock[s] < MENU[kind][s]);
       return lack ? { act: 'pump', station: lack } : { act: 'make', kind };
@@ -184,16 +189,20 @@ export function createDay({ rand = Math.random, emit = () => {}, n = 1, cards = 
       const late = day.phase === 'serve' && !casual ? stats.latePower : 1;
       day.prog[station] += late * (day.fever > 0 ? stats.power : 1);
       emit('pump', station);
-      if (day.prog[station] >= stats.taps[station]) { day.prog[station] = 0; gain(station); }
+      if (day.prog[station] >= stats.taps[station]) {
+        day.prog[station] = 0;
+        if (day.phase === 'prep') day.prepared[station] = true;
+        gain(station);
+      }
       return true;
     },
     make(kind) {
       if (day.over || day.phase !== 'serve' || !plan.menu.includes(kind)) return false;
+      const at = day.tray.indexOf(null);
+      if (at < 0) return deny('tray');
       const need = MENU[kind];
       const lack = STATIONS.find((s) => day.stock[s] < need[s]);
       if (lack) return deny('lack', { station: lack, kind });
-      const at = day.tray.indexOf(null);
-      if (at < 0) return deny('tray');
       const free = stats.lucky > 0 && rand() < stats.lucky;
       if (!free) for (const s of STATIONS) day.stock[s] -= need[s];
       day.tray[at] = { id: nextId++, kind };

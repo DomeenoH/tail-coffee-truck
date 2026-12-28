@@ -98,7 +98,7 @@ function earned(ctx, x, y, size, coins, bones) {
 }
 
 // 过关：上面是这局挣的，下面三张卡，点一张直接开下一局。
-export function drawPick(ctx, g, { day, run, report, age, t, picked, pressed }) {
+export function drawPick(ctx, g, { day, run, report, age, t, picked, first, pressed }) {
   veil(ctx, g, clamp(age * 4) * 0.9);
   const s = backOut(clamp(age * 4));
   // 店长趴在横幅后面，下半身让横幅挡住。
@@ -117,6 +117,7 @@ export function drawPick(ctx, g, { day, run, report, age, t, picked, pressed }) 
       text(ctx, String(run.rolls), 32, 29, 26, '#fffdf6');
     });
   }
+  if (first && run.round === 1 && !picked) text(ctx, '选一张强化，直接开下一局', 0, 453, 30, '#fff6e2', { outline: INK, width: 6 });
   cardRects(run.offer).forEach((r, i) => drawCard(ctx, r, { cards: run.cards, age, i, t, picked }));
   const gap = Math.min(72, 500 / Math.max(1, run.cards.length));
   run.cards.forEach((key, i) => glyph(ctx, key, (i - (run.cards.length - 1) / 2) * gap, 1096, 58));

@@ -68,7 +68,8 @@ export function createScene(app) {
     drive = show ? 0 : DRIVE;
     if (show) play('engine');
     rubs.clear();
-    shop.open(day, run.event || combo ? READING * 0.92 : OPENING * 0.75);
+    const first = run.round === 1 && !save().best.round && !save().best.score;
+    shop.open(day, run.event || combo ? READING * 0.92 : OPENING * 0.75, first);
   }
 
   function toMenu() {
@@ -210,7 +211,7 @@ export function createScene(app) {
       if (phase === 'menu') drawMenu(ctx, g, { ...view, hard: level(), canBuy: canBuy() });
       if (phase === 'up') drawUpgrades(ctx, g, { ...view, picked: chosen });
       if (phase === 'dex') drawDex(ctx, g, { ...view, picked: looking });
-      if (phase === 'pick') drawPick(ctx, g, { day, run: data.run, report, age, t, picked, pressed: press.reroll || 0 });
+      if (phase === 'pick') drawPick(ctx, g, { day, run: data.run, report, age, t, picked, first: !data.seen.length, pressed: press.reroll || 0 });
       if (phase === 'end') drawEnd(ctx, g, { report, best: data.best, age, t, pressed: press.next || 0, ready: age > LOCK, board: app.board });
       shop.drawFx(ctx);
       if (leaving) drawClose(ctx, g, clamp(leaving / CLOSE));

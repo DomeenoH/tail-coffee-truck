@@ -402,6 +402,53 @@ for (const event of ['rain', 'snow', 'bloom', 'night', 'feast']) {
   await w.context.close();
 }
 
+// 新手路径，零存档。固定第一单，以便复现缺奶和全盘美式。
+{
+  const p = await open({ w: 360, h: 640, start: 'detail' });
+  await start(p);
+  await p.page.waitForTimeout(1600);
+  const note = () => p.page.evaluate(() => PLAY.session.shop.guidance);
+  const pump = async (x) => { for (let i = 0; i < 8; i++) await p.tap('detail', x, 1010); };
+  const coffee = (await note()).target.station;
+  await p.shot('teach-coffee');
+  await pump(-130);
+  const milk = (await note()).target.station;
+  await p.shot('teach-milk');
+  await pump(130);
+  check('各搓一份才收手指', coffee === 'coffee' && milk === 'milk' && !(await note()));
+  await p.page.evaluate(() => {
+    const d = PLAY.day();
+    d.orders[0].items = [{ kind: 'latte', done: false }];
+    d.left = 0.01;
+    d.stock = { coffee: 9, milk: 0 };
+  });
+  await p.page.waitForFunction(() => PLAY.day().customers[0]?.state === 'wait');
+  await p.tap('detail', 135, 900);
+  check('缺奶泡时指向奶缸', (await note()).target.station === 'milk');
+  await p.shot('teach-lack');
+  await p.page.evaluate(() => { PLAY.day().stock.milk = 1; });
+  for (let i = 0; i < 4; i++) await p.tap('detail', -135, 900);
+  await p.tap('detail', 135, 900);
+  const full = await note();
+  await p.shot('teach-full');
+  await p.tap('detail', -205, 790);
+  const confirm = await note();
+  await p.shot('teach-confirm');
+  check('满盘先清格，首次点按不倒杯', full.target.clear && confirm.target.at === 0 && confirm.str.includes('倒掉') && await p.page.evaluate(() => PLAY.day().tray.every(Boolean)));
+  await p.tap('detail', -205, 790);
+  const make = await note();
+  await p.shot('teach-make');
+  await p.tap('detail', 135, 900);
+  const serve = await note();
+  await p.shot('teach-serve');
+  await p.tap('detail', -205, 790);
+  const paid = await note();
+  await p.shot('teach-paid');
+  await p.page.waitForTimeout(1600);
+  check('倒杯后按单做拿铁、递杯、自动收钱，教学收起', make.target.kind === 'latte' && serve.target.at === 0 && paid.str.includes('自动收钱') && !(await note()) && p.errors.length === 0);
+  await p.context.close();
+}
+
 // 横幅期间不该变的东西：时间、耐心、库存、进度、台面、爆单剩余。
 const snapshot = () => { const d = PLAY.day(); return JSON.stringify([d.t, d.left, d.fever, d.heat, d.taps, d.stock, d.prog, d.tray, d.customers.map((c) => [c.st, c.patience])]); };
 

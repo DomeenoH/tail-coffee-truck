@@ -5,6 +5,7 @@ import { balloon, money } from './art.js';
 import { benchRects, drawBench, drawPointer, itemIcon } from './bench.js';
 import { INK, at, backOut, box, clamp, easeInOut, lerp, line, shape, text, wave } from './draw.js';
 import { ENTRANCE, drawEntrance } from './entrance.js';
+import { guide, recovery } from './guide.js';
 import { KINDS } from './day.js';
 import { createFx } from './fx.js';
 import { drawGuest, drawPlate } from './guests.js';
@@ -38,6 +39,7 @@ export function createShop(scene) {
   let cheer = 0;
   let work = 0;
   let speech = null;
+  let teaching = false;
   let cut = 0;
   let entrance = null;
   // 横幅自己的时钟：横幅出来时 t 停住，它照走。
@@ -47,7 +49,10 @@ export function createShop(scene) {
 
   // 只有爆单暂停模拟。登场和顾客走入同步，不改变输入路径。
   const frozen = () => cut > 0;
-  const say = (str, left = 1.4) => { speech = { str, left }; };
+  const guidance = () => {
+    if (feed || !day || day.over || day.ending) return null;
+    return speech || (teaching ? guide(day) : null);
+  };
   const rects = () => benchRects(g, day);
   const machine = (station) => mid(rects().machines.find((r) => r.station === station));
   const trayAt = (i) => mid(rects().tray[i]);
@@ -71,6 +76,7 @@ export function createShop(scene) {
       fx.puff(m.x + (Math.random() - 0.5) * 90, m.y - 50, station === 'coffee' ? '#8a5430' : '#fffdf6', day.fever > 0 ? 3 : 2);
     },
     unit({ station, amount }) {
+      speech = null;
       const m = machine(station);
       play('unit');
       fx.splash(`splash-${station}`, m.x, m.y + 24, 72);
@@ -80,6 +86,7 @@ export function createShop(scene) {
       if (amount > 1) fx.say(`+${amount}`, m.x, m.y - 60, { size: 54, color: '#ffe37a', dur: 0.7 });
     },
     cup({ at: i, kind, free, twin }) {
+      speech = null;
       press(`tray${i}`);
       press(kind);
       play('pour');
@@ -88,8 +95,9 @@ export function createShop(scene) {
       fx.ring(p.x, p.y);
       if (free) { fx.sparks(p.x, p.y, '#ffe37a', 8); fx.say(twin ? '×2' : '免费', p.x, p.y - 40, { size: 36, color: '#ffe37a', dur: 0.8 }); }
     },
-    dump(i) { play('poof'); const p = trayAt(i); fx.puff(p.x, p.y, '#a58a78', 6); },
+    dump(i) { speech = null; play('poof'); const p = trayAt(i); fx.puff(p.x, p.y, '#a58a78', 6); },
     serve({ customer, cup, at: i }) {
+      speech = null;
       const from = trayAt(i);
       play('serve');
       buzz();
@@ -98,6 +106,7 @@ export function createShop(scene) {
       fx.toss(cup.kind, from.x, from.y, x, g.counter - 46, 78, { onLand: () => fx.hearts(x, g.head - 40) });
     },
     paid({ customer, amount, combo, luck }) {
+      if (teaching && day.served === 1) speech = { str: '送完一单，自动收钱', left: 1.45 };
       const to = purse();
       const x = g.slotX(customer.slot);
       play(`combo${Math.min(8, Math.max(1, combo))}`);
@@ -121,10 +130,15 @@ export function createShop(scene) {
     open() { play('ring'); quake = 8; for (const x of [-1, 1]) fx.puff(x * g.w * 0.36, g.counter - 6, '#fff6e2', 6); },
     boss() { play('fever'); quake = 14; },
     fever() { play('fever'); tempo('rush'); quake = 12; cut = CUT; },
-    deny({ why, station, kind, at: i }) {
+    deny(data) {
+      const { why, station, kind, at: i } = data;
       if (why === 'lack') { refuse(kind); anim.shake[station] = 1; }
-      if (why === 'tray') { for (let k = 0; k < day.stats.tray; k++) refuse(`tray${k}`); }
-      if (why === 'nobody') { refuse(`tray${i}`); say('再点一下倒掉'); }
+      if (why === 'tray') {
+        refuse('tray0');
+        for (let k = 1; k < day.stats.tray; k++) anim.shake[`tray${k}`] = 1;
+      }
+      if (why === 'nobody') refuse(`tray${i}`);
+      speech = recovery(day, data);
     },
     over() { tempo('bgm'); },
   };
@@ -207,13 +221,13 @@ export function createShop(scene) {
     drawTail(ctx, -g.w * 0.22, g.sill + g.tail * 0.13, g.tail, { t, mood });
   }
 
-  function drawSpeech(ctx) {
-    if (!speech) return;
+  function drawSpeech(ctx, note) {
+    if (!note) return;
     const w = g.w * 0.5;
     at(ctx, g.w * 0.225, g.sill - 60, 1, 1, wave(t, 6) * 0.02, () => {
       shape(ctx, [[-w / 2 + 4, -14], [-w / 2 - 18, 4], [-w / 2 + 4, 12]], '#fffaf0', INK, 5);
       paper(ctx, -w / 2, -31, w, 62, 22);
-      text(ctx, speech.str, 0, 1, 30, INK, { max: w - 24 });
+      text(ctx, note.str, 0, 1, 30, INK, { max: w - 24 });
     });
   }
 
@@ -276,11 +290,11 @@ export function createShop(scene) {
     get fx() { return fx; },
     get entrance() { return entrance; },
     get frozen() { return frozen(); },
-    say,
+    get guidance() { return guidance(); },
     rectFor,
     setLayout(next) { g = next; },
     close() { day = null; speech = null; cheer = 0; quake = 0; cut = 0; entrance = null; fx.clear(); },
-    open(next, wait = 1.1) { reveal = wait; day = next; shown = 0; speech = null; cheer = 0; quake = 0; cut = 0; entrance = null; fx.clear(); },
+    open(next, wait = 1.1, teach = false) { teaching = teach; reveal = wait; day = next; shown = 0; speech = null; cheer = 0; quake = 0; cut = 0; entrance = null; fx.clear(); },
     emit(type, data) { if (day && react[type]) react[type](data); },
     shake: () => (quake > 0.2 ? [wave(clock, 71) * quake, wave(clock, 83, 1) * quake] : [0, 0]),
     tick(dt) {
@@ -294,6 +308,7 @@ export function createShop(scene) {
       if (g) air.tick(dt, g, day && day.event);
       bump = Math.max(0, bump - dt * 5);
       if (speech && (speech.left -= dt) <= 0) speech = null;
+      if (speech && speech.cup && day.wants(speech.cup)) speech = null;
       for (const group of Object.values(anim)) for (const key of Object.keys(group)) group[key] = Math.max(0, group[key] - dt * 7);
       fx.tick(dt);
       if (!day) { tickCrowd(dt); return; }
@@ -322,7 +337,8 @@ export function createShop(scene) {
       drawKeeper(ctx);
       truckFront(ctx, g);
       if (entrance && !day.over) drawEntrance(ctx, g, entrance.npc, entrance.age, t);
-      drawSpeech(ctx);
+      const note = !day.started && day.t < reveal ? null : guidance();
+      drawSpeech(ctx, note);
       day.customers.forEach((c) => drawCustomer(ctx, c));
       counter(ctx, g);
       day.customers.forEach((c) => { if (c.npc && (c.state === 'wait' || c.state === 'happy')) drawPlate(ctx, g, c, g.slotX(c.slot)); });
@@ -340,8 +356,8 @@ export function createShop(scene) {
         drawHeat(ctx, g, day, t);
         drawHud(ctx, g, day, t, shown, bump);
       }
-      if (!feed && !day.over && day.n === 1 && (day.phase === 'prep' ? day.made < 1 : day.served < 1)) {
-        const r = rectFor(day.hint());
+      if (note && note.target) {
+        const r = rectFor(note.target);
         if (r) drawPointer(ctx, r, t);
       }
       if (!feed && !day.over) {
@@ -352,7 +368,7 @@ export function createShop(scene) {
     // 横幅压在粒子上面，不然冻住的粒子会盖住字。
     drawFx(ctx) { fx.draw(ctx); drawBanner(ctx); },
     // Feed 的大按钮：替玩家点眼下最该点的那个。
-    step() { const h = day.hint(); return h ? perform(h) : false; },
+    step() { const h = day.hint(); return h && !h.clear ? perform(h) : false; },
     onMachine: (p) => rects().machines.some((b) => inside(p, b)),
     rub(p) { if (frozen()) return; const m = rects().machines.find((b) => inside(p, b)); if (m) day.pump(m.station); },
     tap(p) {

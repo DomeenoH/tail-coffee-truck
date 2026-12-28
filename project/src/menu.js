@@ -3,7 +3,7 @@ import { button, key, paper, seal, title } from './skin.js';
 import { panel } from './art.js';
 import { INK, at, backOut, clamp, ell, line, star, text, wave } from './draw.js';
 import { boneIcon, glyph } from './glyphs.js';
-import { CARDS, COMBOS, UPGRADES, levelOf, priceOf } from './rogue.js';
+import { CARDS, COMBOS, TREAT, UPGRADES, levelOf, priceOf } from './rogue.js';
 import { ROUNDS } from './rules.js';
 
 export const RARE = ['#fff6e2', '#bfe3f5', '#ffd97a'];
@@ -55,6 +55,8 @@ function logo(ctx, t, age) {
 
 export function drawMenu(ctx, g, { save, board, t, age, press, hard, bump, canBuy }) {
   logo(ctx, t, age);
+  paper(ctx, -206, 688, 412, 50, 18, { shadow: false });
+  text(ctx, '每局得骨头，输了也有', 0, 714, 29, INK, { max: 390 });
   purse(ctx, g, save.bones, bump);
   for (const r of menuRects(save, board)) {
     const p = press[r.act] || 0;
@@ -122,6 +124,8 @@ export function drawUpgrades(ctx, g, { save, t, age, press, picked, bump }) {
   const item = UPGRADES[picked];
   text(ctx, item.name, 0, 800, 48, '#ffe37a', { outline: INK, width: 11 });
   text(ctx, item.text, 0, 862, 34, '#fff6e2', { max: 520 });
+  text(ctx, '每局都给骨头，输了也有', 0, 1122, 30, '#fff6e2');
+  text(ctx, `送走特殊客人再得 ${TREAT} 根`, 0, 1165, 28, '#ffe37a');
   const price = priceOf(save.up, picked);
   if (price === null) return;
   const enough = save.bones >= price;
