@@ -1,4 +1,5 @@
 // 备料时的预告板，和结算那一屏（过关选卡、通关、打烊）。只负责画和给出点按区域。
+import { icon, panel } from './art.js';
 import { itemIcon } from './bench.js';
 import { INK, at, backOut, box, clamp, ell, text, wave } from './draw.js';
 import { CARDS, MENU, ROUNDS } from './rules.js';
@@ -14,10 +15,12 @@ export function drawForecast(ctx, g, day, t) {
   if (s <= 0) return;
   const { guests, cups, fav } = day.forecast;
   at(ctx, 0, (g.bubble + g.counter) / 2, s, s, 0, () => {
-    box(ctx, -236, -126, 472, 244, 26, '#4a332b', INK, 7);
-    box(ctx, -224, -114, 448, 220, 18, '#3f5a4c');
+    if (!panel(ctx, 'board', -240, -130, 480, 252, 34, 0.9)) {
+      box(ctx, -236, -126, 472, 244, 26, '#4a332b', INK, 7);
+      box(ctx, -224, -114, 448, 220, 18, '#3f5a4c');
+    }
     text(ctx, `要来 ${guests} 位，点 ${cups} 杯`, 0, -76, 42, '#fff6e2', { max: 420 });
-    itemIcon(ctx, { kind: fav }, -112, 0, 1.5 + wave(t, 5) * 0.05);
+    itemIcon(ctx, { kind: fav }, -118, 4, 1.45 + wave(t, 5) * 0.05);
     text(ctx, `最爱 ${MENU[fav].name}`, 44, -14, 44, '#ffe37a', { max: 250 });
     text(ctx, day.orders.some((order) => order.boss) ? '最后还有大胃王！' : '搓多少，你来赌', 44, 34, 30, '#fff6e2', { max: 250 });
     text(ctx, day.cards.length ? `强化：${names(day.cards)}` : `最多气跑 ${day.allow} 位`, 0, 82, 26, '#b9d3c2', { max: 420 });
@@ -34,12 +37,20 @@ function drawCard(ctx, r, age, i, picked) {
   if (s <= 0) return;
   const card = CARDS[r.key];
   at(ctx, 0, r.y + r.h / 2, s, s, 0, () => {
-    box(ctx, -r.w / 2, -r.h / 2 + 8, r.w, r.h - 8, 30, '#a5622f', INK, 6);
-    box(ctx, -r.w / 2, -r.h / 2, r.w, r.h - 10, 30, picked === r.key ? '#ffe37a' : '#fff6e2', INK, 6);
-    ell(ctx, -r.w / 2 + 78, -5, 50, 50, TINT[card.tag], INK, 6);
-    text(ctx, card.tag, -r.w / 2 + 78, -4, 54, '#fffdf6', { outline: INK, width: 9 });
-    text(ctx, card.name, -r.w / 2 + 150, -36, 46, INK, { align: 'left', max: 350 });
-    text(ctx, card.text, -r.w / 2 + 150, 20, 30, '#8a4a2c', { align: 'left', max: 356 });
+    if (!panel(ctx, picked === r.key ? 'card-gold' : 'card', -r.w / 2, -r.h / 2, r.w, r.h, 44, 0.8)) {
+      box(ctx, -r.w / 2, -r.h / 2 + 8, r.w, r.h - 8, 30, '#a5622f', INK, 6);
+      box(ctx, -r.w / 2, -r.h / 2, r.w, r.h - 10, 30, picked === r.key ? '#ffe37a' : '#fff6e2', INK, 6);
+    }
+    const x = -r.w / 2 + 96;
+    if (icon(ctx, `card/${r.key}`, x, 0, 112)) {
+      ell(ctx, r.w / 2 - 58, -34, 25, 25, TINT[card.tag], INK, 5);
+      text(ctx, card.tag, r.w / 2 - 58, -33, 28, '#fffdf6', { outline: INK, width: 6 });
+    } else {
+      ell(ctx, x, 0, 50, 50, TINT[card.tag], INK, 6);
+      text(ctx, card.tag, x, 1, 54, '#fffdf6', { outline: INK, width: 9 });
+    }
+    text(ctx, card.name, -r.w / 2 + 164, -28, 44, INK, { align: 'left', max: 256 });
+    text(ctx, card.text, -r.w / 2 + 164, 26, 29, '#8a4a2c', { align: 'left', max: 318 });
   });
 }
 
@@ -47,8 +58,10 @@ function drawButton(ctx, label, t, pressed) {
   const r = nextRect;
   const s = 1 + wave(t, 8) * 0.03;
   at(ctx, 0, r.y + r.h / 2, s, s, 0, () => {
-    box(ctx, -r.w / 2, -r.h / 2 + 8, r.w, r.h - 8, 36, '#a93c31', INK, 6);
-    box(ctx, -r.w / 2, -r.h / 2 + pressed * 7, r.w, r.h - 11, 36, '#ff6a4a', INK, 6);
+    if (!panel(ctx, 'button', -r.w / 2, -r.h / 2 + pressed * 5, r.w, r.h, 40, 0.8)) {
+      box(ctx, -r.w / 2, -r.h / 2 + 8, r.w, r.h - 8, 36, '#a93c31', INK, 6);
+      box(ctx, -r.w / 2, -r.h / 2 + pressed * 7, r.w, r.h - 11, 36, '#ff6a4a', INK, 6);
+    }
     text(ctx, label, 0, pressed * 7 - 1, 46, '#fffdf6', { outline: INK, width: 10, max: r.w - 40 });
   });
 }

@@ -86,8 +86,18 @@ export function tipFor(price, patienceRatio, combo, fever) {
   return Math.round(tip * (fever ? HEAT.tip : 1));
 }
 
+// 特殊客人混在中间来，不打头也不压轴。有偏爱的只点偏爱的，先点菜单上排前面的。
+function inviteNpc(rand, plan, orders, npc) {
+  const order = orders[1 + Math.floor(rand() * (orders.length - 1))];
+  order.npc = npc;
+  if (!npc.love) return;
+  const love = npc.love.filter((kind) => plan.menu.includes(kind));
+  while (order.items.length < npc.cups) order.items.push({ done: false });
+  for (const item of order.items) item.kind = love[rand() < 0.75 ? 0 : love.length - 1];
+}
+
 // 整局的订单开局就定好，预告才不会骗人。招牌饮品占一半左右。
-export function makeOrders(rand, plan, guests) {
+export function makeOrders(rand, plan, guests, npc = null) {
   const fav = plan.menu[Math.floor(rand() * plan.menu.length)];
   const item = () => ({ kind: rand() < 0.35 ? fav : plan.menu[Math.floor(rand() * plan.menu.length)], done: false });
   const orders = Array.from({ length: guests }, () => {
@@ -96,6 +106,7 @@ export function makeOrders(rand, plan, guests) {
     if (items.length === 2 && rand() < plan.more * 0.4) items.push(item());
     return { items, boss: false };
   });
+  if (npc) inviteNpc(rand, plan, orders, npc);
   if (plan.boss) orders.push({ items: Array.from({ length: plan.boss }, item), boss: true });
   return orders;
 }

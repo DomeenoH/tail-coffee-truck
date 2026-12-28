@@ -1,4 +1,5 @@
 // 进度存抖音云档。读档成功之后才写，失败时照常玩，回到前台再试。
+import { NPCS } from './npcs.js';
 import { CARDS, ROUNDS } from './rules.js';
 import { session } from './session.js';
 
@@ -15,12 +16,14 @@ export function parseSave(raw) {
   const data = JSON.parse(raw);
   // 旧版是设备商店的进度，和现在的一轮六局对不上，不继承。
   if (data.v !== 3) return null;
-  const { run, best } = data;
+  // met 是后来加的，早先的存档没有就从零算。
+  const { run, best, met = {} } = data;
   const ok = whole(run.round) && run.round >= 1 && run.round <= ROUNDS && isCards(run.cards) && whole(run.score)
     && whole(run.stock.coffee) && whole(run.stock.milk) && (run.offer === null || isCards(run.offer))
-    && whole(best.round) && whole(best.score) && whole(best.wins);
+    && whole(best.round) && whole(best.score) && whole(best.wins)
+    && Object.entries(met).every(([id, times]) => Object.hasOwn(NPCS, id) && whole(times));
   if (!ok) throw new Error('云档字段不对');
-  return { run, best };
+  return { run, best, met };
 }
 
 export async function loadSave() {
@@ -42,10 +45,11 @@ export async function loadSave() {
     }
     if (cloud) {
       const { save } = session;
-      const { best } = save;
+      const { best, met } = save;
       // 读档晚到时，这边已经打过一局就留着这边的这一轮，只合并纪录。
       if (save.run.score === 0 && best.score === 0) { save.run = cloud.run; session.loads += 1; }
       for (const key of Object.keys(best)) best[key] = Math.max(best[key], cloud.best[key]);
+      for (const id of Object.keys(cloud.met)) met[id] = Math.max(met[id] || 0, cloud.met[id]);
     }
   }
   loaded = true;

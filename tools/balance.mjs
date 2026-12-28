@@ -1,6 +1,7 @@
 // 数值试跑：不同手速的机器人各打很多轮，看每局过关率、时长和通关率。
 // 用法：node tools/balance.mjs [轮数]
 import { createDay } from '../project/src/day.js';
+import { rollNpc } from '../project/src/npcs.js';
 import { MENU, ROUNDS, STATIONS, drawOffer } from '../project/src/rules.js';
 
 const RUNS = Number(process.argv[2]) || 300;
@@ -64,7 +65,7 @@ if (process.argv[1].endsWith('balance.mjs')) {
       for (let n = 1; n <= ROUNDS; n++) {
         const row = rows[n - 1];
         let ready = 0;
-        const day = playDay({ n, cards, stock }, hand, rand);
+        const day = playDay({ n, cards, stock, npc: rollNpc(rand, {}) }, hand, rand);
         ready = day.forecast.need.coffee + day.forecast.need.milk;
         row.打到 += 1;
         row.过关 += day.passed() ? 1 : 0;

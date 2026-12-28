@@ -1,5 +1,6 @@
 // Feed：平台只允许独立单击，所以每一下都单独算数，不看点得快不快；狂点在详情页。
 import { createDay } from '../src/day.js';
+import { panel } from '../src/art.js';
 import { INK, at, box, line, paw, text, wave } from '../src/draw.js';
 import { MENU } from '../src/rules.js';
 import { session } from '../src/session.js';
@@ -36,8 +37,10 @@ export function createScene(app) {
     const label = !h ? '下一位！' : h.act === 'pump' ? STATION[h.station] : h.act === 'make' ? `做${MENU[h.kind].name}！` : '递出去！';
     const s = 1 + wave(t, 8) * 0.02;
     at(ctx, 0, r.y + r.h / 2, s, s, 0, () => {
-      box(ctx, -r.w / 2, -r.h / 2 + 9, r.w, r.h - 9, 36, '#a93c31', INK, 6);
-      box(ctx, -r.w / 2, -r.h / 2 + pushed * 8, r.w, r.h - 11, 36, '#ff6a4a', INK, 6);
+      if (!panel(ctx, 'button', -r.w / 2, -r.h / 2 + pushed * 5, r.w, r.h, 40, 0.8)) {
+        box(ctx, -r.w / 2, -r.h / 2 + 9, r.w, r.h - 9, 36, '#a93c31', INK, 6);
+        box(ctx, -r.w / 2, -r.h / 2 + pushed * 8, r.w, r.h - 11, 36, '#ff6a4a', INK, 6);
+      }
       text(ctx, label, 0, pushed * 8 - 1, 50, '#fffdf6', { outline: INK, width: 11, max: r.w - 40 });
     });
   }

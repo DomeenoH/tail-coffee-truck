@@ -1,17 +1,18 @@
 // 一局的模拟：备料 → 出餐 → 结束。不碰画布和声音，发生了什么通过 emit(事件名, 数据) 往外说。
 import { BOSS_WAIT, HEAT, HYPE, MENU, PLANS, SLOTS, STATIONS, forecastOf, hypeOf, makeOrders, statsFor, tipFor } from './rules.js';
 
-export const KINDS = ['cat', 'rabbit', 'bear', 'fox', 'panda', 'capy', 'hamster', 'frog'];
+export const KINDS = ['guest-cat', 'guest-cat-cow', 'guest-cat-blue', 'guest-dog-shiba', 'guest-dog-collie', 'guest-dog-corgi', 'guest-dragon-teal', 'guest-dragon-red', 'guest-dragon-cream'];
 const WALK = 0.45;
 const LEAVE = 0.9;
 let nextId = 1;
 
+// npc：这一局的特殊客人；npcReady 返回 false（图没到）就换成随机顾客，订单照旧。
 // casual：Feed 用。没有备料、热度、连击和走人，只认一下一下的单击。
-export function createDay({ rand = Math.random, emit = () => {}, n = 1, cards = [], stock = {}, casual = false } = {}) {
+export function createDay({ rand = Math.random, emit = () => {}, n = 1, cards = [], stock = {}, npc = null, npcReady = () => true, casual = false } = {}) {
   const plan = PLANS[n - 1];
   const stats = statsFor(cards);
   if (casual) stats.taps = { coffee: 3, milk: 2 };
-  const orders = casual ? [] : makeOrders(rand, plan, plan.guests + stats.guests);
+  const orders = casual ? [] : makeOrders(rand, plan, plan.guests + stats.guests, npc);
   const day = {
     n, plan, stats, cards: [...cards], orders, forecast: casual ? null : forecastOf(orders), allow: plan.allow + stats.allow,
     phase: casual ? 'serve' : 'prep', started: casual, left: stats.prep, t: 0, over: false,
@@ -25,15 +26,16 @@ export function createDay({ rand = Math.random, emit = () => {}, n = 1, cards = 
   const urgent = () => waiting().sort((a, b) => a.patience / a.max - b.patience / b.max);
   const deny = (why, extra) => { emit('deny', { why, ...extra }); return false; };
 
-  function seat({ items, boss = false }) {
+  function seat({ items, boss = false, npc: special = null }) {
     const used = day.customers.map((c) => c.slot);
     const slot = Array.from({ length: SLOTS }, (_, i) => i).find((s) => !used.includes(s));
     if (slot === undefined) return false;
     const pool = KINDS.filter((k) => k !== day.lastKind && !day.customers.some((c) => c.kind === k));
-    const kind = boss ? 'bear' : pool[Math.floor(rand() * pool.length)];
+    const who = special && npcReady(special.id) ? special : null;
+    const kind = who ? `npc-${who.id}` : pool[Math.floor(rand() * pool.length)];
     day.lastKind = kind;
     const max = (boss ? BOSS_WAIT : plan.wait + (items.length - 1) * 4) * stats.patience * (boss ? 1 : 1 - HYPE.wait * hypeOf(day.combo));
-    const c = { id: nextId++, kind, slot, items, boss, max, patience: max, state: 'in', st: 0 };
+    const c = { id: nextId++, kind, slot, items, boss, npc: who, max, patience: max, state: 'in', st: 0 };
     day.customers.push(c);
     emit('arrive', c);
     return true;

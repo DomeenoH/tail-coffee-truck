@@ -1,5 +1,6 @@
 // 详情页顶部：第几局、三段进度、收入；第二行备料时是倒计时，出餐时是客人进度。以及热度条。
-import { INK, at, box, clamp, coin, ell, line, medal, text, wave } from './draw.js';
+import { money } from './art.js';
+import { INK, at, box, clamp, ell, line, medal, text, wave } from './draw.js';
 import { ROUNDS } from './rules.js';
 
 const STEPS = ['备料', '出餐', '结算'];
@@ -46,7 +47,7 @@ export function drawHud(ctx, g, day, t, shown, bump) {
   drawSteps(ctx, day.over ? 2 : day.phase === 'prep' ? 0 : 1, t);
   at(ctx, half - 65, 26, 1 + bump * 0.18, 1 + bump * 0.18, 0, () => {
     box(ctx, -65, -24, 130, 48, 24, '#fff6e2', INK, 5);
-    coin(ctx, -42, 0, 15, bump * 5);
+    money(ctx, -42, 0, 15, bump * 5);
     text(ctx, String(shown), 15, 1, 30, INK, { max: 80 });
   });
   if (day.phase === 'prep') drawCountdown(ctx, g, day, t);

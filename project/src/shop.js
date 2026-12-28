@@ -1,12 +1,13 @@
 // 店面：两个场景共用的画面、反馈和点按。规则在 day.js，这里把发生的事变成看得见听得见的东西。
-import { drawAnimal } from './animals.js';
+import { balloon, money } from './art.js';
 import { benchRects, drawBench, drawPointer, itemIcon } from './bench.js';
-import { INK, at, backOut, box, clamp, coin, easeInOut, lerp, line, shape, text, wave } from './draw.js';
+import { INK, at, backOut, box, clamp, easeInOut, lerp, line, shape, text, wave } from './draw.js';
 import { createFx } from './fx.js';
+import { drawGuest, drawPlate } from './guests.js';
 import { drawHeat, drawHud } from './hud.js';
 import { drawForecast } from './panels.js';
 import { buzz, play, tempo } from './sound.js';
-import { alarm, awning, counter, daylight, lights, sill, skirt } from './stage.js';
+import { alarm, counter, daylight, truckBack, truckFront } from './stage.js';
 import { drawTail } from './tail.js';
 
 const PRAISE = ['好喝！', '太快了！', '还要还要', '续命了', '明天还来', '神速！'];
@@ -43,7 +44,10 @@ export function createShop(scene) {
   const hurried = () => day.waiting().some((c) => c.patience / c.max < 0.3);
 
   const react = {
-    arrive() { if (t > 0.5) play('ring'); },
+    arrive(c) {
+      if (t > 0.5) play('ring');
+      if (c.npc) { c.shout = pick(c.npc.hello); c.shoutAt = t + 0.3; c.nice = true; }
+    },
     pump(station) {
       const m = machine(station);
       press(station);
@@ -56,6 +60,7 @@ export function createShop(scene) {
     unit({ station, amount }) {
       const m = machine(station);
       play('unit');
+      fx.splash(`splash-${station}`, m.x, m.y + 24, 72);
       fx.sparks(m.x, m.y, '#ffe37a', 6);
       fx.say(`+${amount}`, m.x, m.y - 60, { size: 46, color: '#ffe37a', dur: 0.6 });
     },
@@ -79,18 +84,19 @@ export function createShop(scene) {
       const x = g.slotX(customer.slot);
       play('yay');
       play('coin');
+      fx.splash('coins', x, g.counter - 6, 84);
       fx.coins(x, g.counter, to.x, to.y, Math.min(7, 3 + Math.floor(amount / 12)), () => { shown = day.income; bump = 1; });
       fx.say(`+${amount}`, x, g.counter - 40, { size: 46, color: '#ffe37a', dur: 0.8 });
       cheer = 0.9;
-      customer.word = pick(PRAISE);
+      customer.word = pick(customer.npc ? customer.npc.praise : PRAISE);
       if (combo > 1) {
         const size = 40 + Math.min(combo, 12) * 3;
         fx.say(`${combo} 连击！`, g.w * 0.24, g.sill - 112, { size, color: '#ff8a5c', dur: 0.9, rise: 44 });
         quake = Math.max(quake, Math.min(8, combo * 0.8));
       }
     },
-    hurry(c) { play('hurry'); c.shout = pick(URGE); c.shoutAt = t; },
-    angry(c) { play('sad'); c.word = pick(GRUMBLE); say(c.boss ? '大胃王走了……' : '别走啊！！'); quake = 10; },
+    hurry(c) { play('hurry'); c.shout = pick(c.npc ? c.npc.urge : URGE); c.shoutAt = t; c.nice = false; },
+    angry(c) { play('sad'); c.word = pick(c.npc ? c.npc.grumble : GRUMBLE); say(c.boss ? '大胃王走了……' : '别走啊！！'); quake = 10; },
     count() { play('hurry'); quake = 4; },
     open() { play('ring'); say('开门！！', 1.6); quake = 8; },
     boss() { play('fever'); say('大胃王来了！！', 2); quake = 14; },
@@ -123,17 +129,17 @@ export function createShop(scene) {
     const out = side * (g.right + 100);
     const ratio = c.patience / c.max;
     let x = home;
-    let y = g.head;
+    let lift = 0;
     let mood = ratio < 0.3 ? 'angry' : ratio < 0.55 ? 'tired' : 'calm';
     if (c.state === 'in') {
       x = lerp(out, home, easeInOut(c.st / 0.45));
-      y -= Math.abs(wave(c.st, 20)) * 18;
+      lift = Math.abs(wave(c.st, 20)) * 18;
     } else if (c.state !== 'wait') {
       mood = c.state;
       const k = clamp((c.st - 0.45) / 0.42);
       x = lerp(home, out, k * k);
     }
-    drawAnimal(ctx, c.kind, x, y - (c.boss ? 26 : 0), g.animal * (c.boss ? 1.6 : 1), { t: t + c.id * 0.7, mood, blink: (t + c.slot * 1.3) % 3.4 < 0.13, look: 0 });
+    drawGuest(ctx, g, c, x, lift, { t: t + c.id * 0.7, mood, blink: (t + c.slot * 1.3) % 3.4 < 0.13, look: 0 });
   }
 
   function drawBubble(ctx, c) {
@@ -147,22 +153,25 @@ export function createShop(scene) {
     const color = ratio > 0.55 ? '#6cbf63' : ratio > 0.3 ? '#f7b23b' : '#ee4f3f';
     at(ctx, x, g.bubble + h / 2, s, s, 0, () => {
       const face = late && wave(t, 14) > 0 ? '#ffd5cc' : '#fffaf0';
-      shape(ctx, [[-13, h / 2 - 5], [0, h / 2 + 15], [13, h / 2 - 5]], face, INK, 5);
-      box(ctx, -w / 2, -h / 2, w, h, 20, face, late ? '#c9301f' : INK, late ? 7 : 5);
+      if (!balloon(ctx, late ? 'bubble-late' : 'bubble', -w / 2, -h / 2, w, h + 15)) {
+        shape(ctx, [[-13, h / 2 - 5], [0, h / 2 + 15], [13, h / 2 - 5]], face, INK, 5);
+        box(ctx, -w / 2, -h / 2, w, h, 20, face, late ? '#c9301f' : INK, late ? 7 : 5);
+      }
       const n = c.items.length;
-      const gap = Math.min(c.boss ? 74 : 54, (w - 20) / n);
+      const gap = Math.min(c.boss ? 74 : 50, (w - 28) / n);
       c.items.forEach((item, i) => {
         const ix = (i - (n - 1) / 2) * gap;
         ctx.globalAlpha = item.done ? 0.3 : 1;
-        itemIcon(ctx, item, ix, -9, n > 2 && !c.boss ? 0.88 : 1.02);
+        itemIcon(ctx, item, ix, -10, n > 2 && !c.boss ? 0.84 : 1);
         ctx.globalAlpha = 1;
         if (item.done) line(ctx, [[ix - 14, -8], [ix - 3, 4], [ix + 16, -20]], '#3f9b4a', 9);
       });
       if (feed) return;
-      box(ctx, -w / 2 + 10, h / 2 - 22, w - 20, 14, 7, '#e2d3c0');
-      box(ctx, -w / 2 + 10, h / 2 - 22, Math.max(14, (w - 20) * ratio), 14, 7, color);
+      const bar = w - 48;
+      box(ctx, -bar / 2, h / 2 - 24, bar, 14, 7, '#d9c6ae');
+      box(ctx, -bar / 2, h / 2 - 24, Math.max(14, bar * ratio), 14, 7, color);
     });
-    if (c.shout && t - c.shoutAt < 1.3) text(ctx, c.shout, x, g.head + 54, 34, '#ffffff', { outline: '#c9301f', width: 10, max: g.w / 3 });
+    if (c.shout && t > c.shoutAt && t - c.shoutAt < 1.5) text(ctx, c.shout, x, g.counter - 24, 32, '#ffffff', { outline: c.nice ? '#8a4a2c' : '#c9301f', width: 10, max: g.w / 3 });
   }
 
   function drawWord(ctx, c) {
@@ -227,14 +236,19 @@ export function createShop(scene) {
       if (!feed && !day.over) tempo(day.fever > 0 || day.phase === 'serve' || (day.started && day.left <= 3) ? 'rush' : 'bgm');
     },
     draw(ctx) {
-      lights(ctx, g, t);
-      awning(ctx, g);
+      truckBack(ctx, g, t);
       drawKeeper(ctx);
-      skirt(ctx, g);
-      sill(ctx, g);
+      truckFront(ctx, g);
       drawSpeech(ctx);
+      // 顾客只露到台面前沿，再往下是柜身。
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(g.left - 20, g.top - 20, g.right - g.left + 40, g.front - g.top + 20);
+      ctx.clip();
       day.customers.forEach((c) => drawCustomer(ctx, c));
+      ctx.restore();
       counter(ctx, g);
+      day.customers.forEach((c) => { if (c.npc && (c.state === 'wait' || c.state === 'happy')) drawPlate(ctx, g, c, g.slotX(c.slot)); });
       if (!feed) daylight(ctx, g, (day.n - 1) / 6);
       if (!feed && day.phase === 'prep') drawForecast(ctx, g, day, t);
       day.customers.forEach((c) => (c.state === 'in' || c.state === 'wait' ? drawBubble : drawWord)(ctx, c));
@@ -242,7 +256,7 @@ export function createShop(scene) {
       if (feed) {
         const p = purse();
         box(ctx, p.x - 62, p.y - 22, 124, 44, 22, '#fff6e2', INK, 5);
-        coin(ctx, p.x - 38, p.y, 16);
+        money(ctx, p.x - 38, p.y, 16);
         text(ctx, String(shown), p.x + 14, p.y + 1, 31, INK);
       } else {
         drawHeat(ctx, g, day, t);

@@ -1,5 +1,6 @@
 // 粒子、飘字、金币。数量有硬上限，长时间玩也不会涨。
-import { at, backOut, clamp, coin, easeInOut, ell, heart, lerp, star, text } from './draw.js';
+import { icon, money } from './art.js';
+import { at, backOut, clamp, easeInOut, ell, heart, lerp, star, text } from './draw.js';
 
 const MAX = 90;
 
@@ -11,7 +12,7 @@ export function createFx() {
   return {
     clear() { items = []; },
     hearts(x, y) {
-      spread(7, (i, a, b) => ({ type: 'heart', x: x + (a - 0.5) * 90, y: y + b * 20, vx: (a - 0.5) * 70, vy: -90 - b * 80, size: 9 + b * 9, dur: 0.9 + a * 0.5, delay: i * 0.05 }));
+      spread(7, (i, a, b) => ({ type: 'heart', x: x + (i % 2 ? 1 : -1) * (62 + a * 22), y: y + 60 + b * 40, vx: (i % 2 ? 1 : -1) * (10 + a * 30), vy: -50 - b * 60, size: 7 + b * 6, dur: 0.9 + a * 0.5, delay: i * 0.05 }));
     },
     sparks(x, y, color = '#ffe28a', n = 8) {
       spread(n, (i, a, b) => {
@@ -22,9 +23,8 @@ export function createFx() {
     puff(x, y, color = 'rgba(255,255,255,.85)', n = 7) {
       spread(n, (i, a, b) => ({ type: 'dot', x, y, vx: (a - 0.5) * 220, vy: (b - 0.7) * 170, size: 10 + a * 12, dur: 0.4 + b * 0.25, color }));
     },
-    feathers(x, y) {
-      spread(8, (i, a, b) => ({ type: 'dot', x, y, vx: (a - 0.5) * 300, vy: (b - 0.6) * 240, g: 200, size: 5 + a * 7, dur: 0.8, color: '#4b4358' }));
-    },
+    // 机器出料、收钱时闪一下；图没到就不溅，还有烟雾顶着。
+    splash(name, x, y, size) { add({ type: 'splash', name, x, y, size, dur: 0.32, turn: name === 'coins' ? 0 : Math.random() * 6 }); },
     coins(x, y, tx, ty, n, onLand) {
       for (let i = 0; i < n; i++) add({ type: 'coin', x: x + (Math.random() - 0.5) * 70, y, tx, ty, size: 19, dur: 0.62, delay: i * 0.07, lift: 60 + Math.random() * 80, onLand: i === n - 1 ? onLand : null });
     },
@@ -54,14 +54,19 @@ export function createFx() {
         const x = p.x + (p.vx || 0) * p.t;
         const y = p.y + (p.vy || 0) * p.t + (p.g || 0) * p.t * p.t * 0.5;
         ctx.globalAlpha = p.type === 'coin' ? 1 : fade;
-        if (p.type === 'heart') heart(ctx, x + Math.sin(p.t * 7 + p.size) * 8, y, p.size * backOut(k * 4), '#f4776c', '#ffffff', 3);
-        else if (p.type === 'star') star(ctx, x, y, p.size * (1 - k * 0.5), p.color, p.t * 5);
+        if (p.type === 'heart') {
+          const hx = x + Math.sin(p.t * 7 + p.size) * 8;
+          const size = p.size * backOut(k * 4);
+          if (!icon(ctx, 'heart', hx, y, size * 2.4)) heart(ctx, hx, y, size, '#f4776c', '#ffffff', 3);
+        }
+        else if (p.type === 'star') { if (!icon(ctx, 'star', x, y, p.size * (2.8 - k), 1, p.t * 3)) star(ctx, x, y, p.size * (1 - k * 0.5), p.color, p.t * 5); }
+        else if (p.type === 'splash') icon(ctx, p.name, x, y, p.size * (0.5 + backOut(k * 3) * 0.5), 1, p.turn);
         else if (p.type === 'dot') ell(ctx, x, y, p.size * (0.6 + k * 0.7), p.size * (0.6 + k * 0.7), p.color);
         else if (p.type === 'ring') ell(ctx, p.x, p.y, p.size * k + 12, p.size * k + 12, null, '#fff6d8', 7 * (1 - k) + 1);
         else if (p.type === 'chip') at(ctx, x + Math.sin(p.t * 4 + p.size) * 18, y, 1, Math.cos(p.t * 9 + p.size), p.t * 3, () => { ctx.fillStyle = p.color; ctx.fillRect(-p.size, -p.size / 2, p.size * 2, p.size); });
         else if (p.type === 'coin') {
           const e = easeInOut(k);
-          coin(ctx, lerp(p.x, p.tx, e), lerp(p.y, p.ty, e) - Math.sin(k * Math.PI) * p.lift, p.size, p.t * 14);
+          money(ctx, lerp(p.x, p.tx, e), lerp(p.y, p.ty, e) - Math.sin(k * Math.PI) * p.lift, p.size, p.t * 14);
         } else if (p.type === 'text') {
           const s = backOut(clamp(k * 5));
           at(ctx, p.x, p.y - p.rise * k, s, s, 0, () => text(ctx, p.str, 0, 0, p.size, p.color, { outline: p.outline, width: 9, max: p.max }));

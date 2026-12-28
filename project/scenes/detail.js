@@ -1,9 +1,10 @@
 // 详情：一局三段，备料 → 出餐 → 结算选卡，连打六局。
-import { sprite } from '../src/art.js';
+import { hasArt, loadNpc, sprite } from '../src/art.js';
 import { createDay } from '../src/day.js';
 import { INK, at, backOut, clamp, lerp, text, wave } from '../src/draw.js';
+import { rollNpc } from '../src/npcs.js';
 import { cardRects, drawEnd, drawPick, nextRect } from '../src/panels.js';
-import { pickCard, session, settle, takeFeedGift } from '../src/session.js';
+import { meet, pickCard, session, settle, takeFeedGift } from '../src/session.js';
 import { createShop, inside } from '../src/shop.js';
 import { buzz, play } from '../src/sound.js';
 
@@ -26,8 +27,10 @@ export function createScene(app) {
   let loads = 0;
 
   function newDay() {
-    const { run } = session.save;
-    const day = createDay({ n: run.round, cards: run.cards, stock: run.stock, emit });
+    const { run, met } = session.save;
+    const npc = rollNpc(Math.random, met);
+    if (npc) loadNpc(npc.id);
+    const day = createDay({ n: run.round, cards: run.cards, stock: run.stock, npc, npcReady: (id) => hasArt(`npc-${id}`), emit });
     session.detailDay = day;
     loads = session.loads;
     phase = run.offer ? 'pick' : 'play';
@@ -39,6 +42,7 @@ export function createScene(app) {
 
   function emit(type, data) {
     shop.emit(type, data);
+    if (type === 'arrive' && data.npc) { meet(data.npc.id); app.writeSave(); }
     if (type !== 'over') return;
     report = settle(session.detailDay);
     app.writeSave();
@@ -57,7 +61,7 @@ export function createScene(app) {
     if (s <= 0) return;
     // 小车开过去，尾巴在后面追
     const x = lerp(g.right + 200, g.left - 420, clamp(k * 1.1));
-    sprite(ctx, 'truck', x, g.front - 6 - Math.abs(wave(t, 24)) * 6, 170);
+    sprite(ctx, 'van', x, g.front - 6 - Math.abs(wave(t, 24)) * 6, 170);
     sprite(ctx, 'walk', x + 240, g.front - 6 - Math.abs(wave(t, 16)) * 18, 140, { rot: wave(t, 16) * 0.08 });
     at(ctx, 0, 500, s, s, -0.04, () => {
       text(ctx, `第 ${day.n} 局`, 0, -48, 92, '#ffe37a', { outline: INK, width: 18 });

@@ -2,8 +2,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { parseSave } from '../project/src/archive.js';
 import { createDay } from '../project/src/day.js';
-import { CARDS, HEAT, OFFER, PLANS, PREP, PUMP, ROUNDS, drawOffer, statsFor } from '../project/src/rules.js';
-import { freshRun, pickCard, session, settle, takeFeedGift } from '../project/src/session.js';
+import { NPC, NPCS, npcAt, rollNpc } from '../project/src/npcs.js';
+import { CARDS, HEAT, OFFER, PLANS, PREP, PUMP, ROUNDS, drawOffer, makeOrders, statsFor } from '../project/src/rules.js';
+import { freshRun, meet, pickCard, session, settle, takeFeedGift } from '../project/src/session.js';
 import { playDay, random } from '../tools/balance.mjs';
 
 const item = (kind) => ({ kind, done: false });
@@ -232,4 +233,72 @@ test('云档只认合法内容，旧版进度不继承', () => {
 test('搓得快明显打得更远', () => {
   const total = (hand) => Array.from({ length: 30 }, (_, i) => playDay({ n: 3 }, hand, random(i)).passed()).filter(Boolean).length;
   assert.ok(total([7.5, 0.3]) > total([4, 0.6]) + 10);
+});
+
+test('特殊客人低频出现，一局最多一位，不打头也不压轴', () => {
+  const rand = random(9);
+  const rolls = Array.from({ length: 4000 }, () => rollNpc(rand, {}));
+  const share = rolls.filter(Boolean).length / rolls.length;
+  assert.ok(Math.abs(share - NPC.chance) < 0.04);
+  assert.deepEqual([...new Set(rolls.filter(Boolean).map((npc) => npc.name))].sort(), Object.values(NPCS).map((npc) => npc.name).sort());
+  for (let seed = 0; seed < 50; seed++) {
+    const orders = makeOrders(random(seed), PLANS[5], PLANS[5].guests, npcAt('xingsui', 1));
+    assert.equal(orders.filter((order) => order.npc).length, 1);
+    assert.ok(!orders[0].npc && !orders[orders.length - 1].npc);
+  }
+});
+
+test('时闲只点咖啡，有加浓时大多点加浓，一次至少两杯', () => {
+  const kinds = [];
+  for (let seed = 0; seed < 200; seed++) {
+    const { items } = makeOrders(random(seed), PLANS[3], 11, npcAt('shixian', 1)).find((order) => order.npc);
+    assert.ok(items.length >= 2);
+    kinds.push(...items.map((i) => i.kind));
+  }
+  assert.ok(kinds.every((kind) => ['strong', 'americano'].includes(kind)));
+  assert.ok(kinds.filter((kind) => kind === 'strong').length / kinds.length > 0.65);
+  const early = makeOrders(random(1), PLANS[0], 6, npcAt('shixian', 1)).find((order) => order.npc);
+  assert.ok(early.items.every((i) => i.kind === 'americano'));
+});
+
+test('瑞凛先怕生，见到第三次起变熟客；其他人不变', () => {
+  assert.ok(npcAt('ruilin', NPC.familiar - 1).shy);
+  assert.deepEqual([npcAt('ruilin', NPC.familiar).shy, npcAt('ruilin', NPC.familiar).tag], [false, '熟客']);
+  assert.notDeepEqual(npcAt('ruilin', 1).hello, npcAt('ruilin', NPC.familiar).hello);
+  assert.deepEqual(npcAt('xingsui', 1), npcAt('xingsui', 9));
+  session.save.met = {};
+  meet('ruilin');
+  meet('ruilin');
+  const always = () => 0.49;
+  NPC.chance = 1;
+  const next = Array.from({ length: 40 }, (_, i) => rollNpc(random(i), session.save.met)).find((npc) => npc.id === 'ruilin');
+  NPC.chance = 0.5;
+  assert.equal(next.tag, '熟客');
+  assert.ok(rollNpc(always, {}));
+});
+
+test('星遂和雪碧澄的台词不重样，也没有编的人设标签', () => {
+  const lines = (id) => ['hello', 'praise', 'urge', 'grumble'].flatMap((key) => NPCS[id][key]);
+  assert.ok(!lines('xingsui').some((line) => lines('xuebicheng').includes(line)));
+  assert.ok(!NPCS.xingsui.tag && !NPCS.xuebicheng.tag);
+});
+
+test('特殊客人的图没到，就换成随机顾客，订单照旧', () => {
+  for (const ready of [true, false]) {
+    const { day } = serving({ npc: npcAt('shixian', 1), npcReady: () => ready });
+    const order = day.orders.find((o) => o.npc);
+    day.seat(order);
+    const [c] = day.customers;
+    assert.equal(c.kind === 'npc-shixian', ready);
+    assert.equal(Boolean(c.npc), ready);
+    assert.equal(c.items, order.items);
+  }
+});
+
+test('老存档没有见面次数也能读，乱写的不收', () => {
+  const old = { v: 3, run: { ...freshRun(), round: 2 }, best: { round: 1, score: 90, wins: 0 } };
+  assert.deepEqual(parseSave(JSON.stringify(old)).met, {});
+  assert.deepEqual(parseSave(JSON.stringify({ ...old, met: { ruilin: 2 } })).met, { ruilin: 2 });
+  assert.throws(() => parseSave(JSON.stringify({ ...old, met: { someone: 1 } })));
+  assert.throws(() => parseSave(JSON.stringify({ ...old, met: { ruilin: -1 } })));
 });

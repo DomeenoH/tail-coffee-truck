@@ -1,5 +1,5 @@
 // 台面：出餐格、饮品键、两台机器。备料时机器占满整个台面。点按区域和画面用同一份矩形。
-import { sprite } from './art.js';
+import { blit, icon, panel, sizeOf } from './art.js';
 import { INK, at, box, clamp, ell, heart, line, shape, text, wave } from './draw.js';
 import { MENU } from './rules.js';
 
@@ -23,6 +23,7 @@ export function benchRects(g, day) {
 }
 
 export function itemIcon(ctx, item, x, y, s) {
+  if (icon(ctx, item.kind, x, y + 2 * s, 64 * s)) return;
   at(ctx, x, y, s, s, 0, () => {
     shape(ctx, [[-15, 28], [-21, -18], [21, -18], [15, 28]], '#fffaf0');
     shape(ctx, [[-14, 27], [-19, -9], [19, -9], [14, 27]], LIQUID[item.kind]);
@@ -39,12 +40,12 @@ function drawTray(ctx, rects, day, t, a) {
   if (!rects.length) return;
   const first = rects[0];
   const last = rects[rects.length - 1];
-  box(ctx, first.x - 8, first.y - 7, last.x + last.w - first.x + 16, first.h + 14, 20, '#8f97a0', INK, 5);
+  if (!sizeOf('slot')) box(ctx, first.x - 8, first.y - 7, last.x + last.w - first.x + 16, first.h + 14, 20, '#8f97a0', INK, 5);
   for (const r of rects) {
     const cup = day.tray[r.at];
     const hot = cup && day.wants(cup);
     const shake = wave(t, 60) * 6 * (a.shake[`tray${r.at}`] || 0);
-    box(ctx, r.x, r.y, r.w, r.h, 14, hot ? '#ffe37a' : '#dfe5e8', hot ? '#d9705f' : '#747c86', 4);
+    if (!panel(ctx, hot ? 'slot-hot' : 'slot', r.x - 2, r.y - 4, r.w + 4, r.h + 8, 44, 0.62)) box(ctx, r.x, r.y, r.w, r.h, 14, hot ? '#ffe37a' : '#dfe5e8', hot ? '#d9705f' : '#747c86', 4);
     if (!cup) continue;
     const pop = 1 + (a.press[`tray${r.at}`] || 0) * 0.35 + (hot ? wave(t, 11, r.at) * 0.05 : 0);
     itemIcon(ctx, cup, r.x + r.w / 2 + shake, r.y + r.h / 2 + 2, 1.12 * pop);
@@ -57,11 +58,25 @@ function drawKeys(ctx, rects, day, t, a) {
     const ready = day.stock.coffee >= need.coffee && day.stock.milk >= need.milk;
     const drop = (a.press[r.kind] || 0) * 8;
     const cx = r.x + r.w / 2 + wave(t, 60) * 7 * (a.shake[r.kind] || 0);
-    box(ctx, r.x, r.y + 8, r.w, r.h - 8, 20, ready ? '#b4553f' : '#9b8b80', INK, 5);
-    box(ctx, r.x, r.y + drop, r.w, r.h - 10, 20, ready ? '#ffb457' : '#d8cbbd', INK, 5);
+    if (!panel(ctx, ready ? 'key' : 'key-off', r.x, r.y + drop * 0.6, r.w, r.h, 40, 0.7)) {
+      box(ctx, r.x, r.y + 8, r.w, r.h - 8, 20, ready ? '#b4553f' : '#9b8b80', INK, 5);
+      box(ctx, r.x, r.y + drop, r.w, r.h - 10, 20, ready ? '#ffb457' : '#d8cbbd', INK, 5);
+    }
     itemIcon(ctx, { kind: r.kind }, cx, r.y + drop + r.h * 0.36, 0.84);
     text(ctx, need.name, cx, r.y + drop + r.h * 0.76, 27, '#fffdf6', { outline: INK, width: 7, max: r.w - 10 });
   }
+}
+
+// 咖啡机的图没到时用这个。
+function brewer(ctx, s) {
+  at(ctx, 0, 0, s, s, 0, () => {
+    box(ctx, -46, -100, 92, 98, 12, '#c9d0d3', INK, 6);
+    box(ctx, -54, -106, 108, 36, 12, '#e9eef0', INK, 6);
+    ell(ctx, 0, -88, 13, 13, '#fff6e2', INK, 4);
+    line(ctx, [[-30, -56], [6, -56]], INK, 12);
+    box(ctx, -56, -14, 112, 16, 7, '#aab3b8', INK, 6);
+    for (const x of [-18, 18]) box(ctx, x - 13, -36, 26, 22, 7, '#fff6e2', INK, 4);
+  });
 }
 
 function jug(ctx, s, level) {
@@ -75,9 +90,22 @@ function jug(ctx, s, level) {
   });
 }
 
+// 图里机身两边留了蒸汽的位置，按机身算大小；爆单时蒸汽可以出框。
+const BODY = { coffee: 0.62, milk: 0.75 };
+
+function drawMachine(ctx, station, day, press, room, tall) {
+  const pose = press > 0.45 ? 'down' : day.fever > 0 ? 'fever' : press > 0.05 ? 'up' : 'idle';
+  const name = `machine-${station}/${pose}`;
+  const f = sizeOf(name);
+  if (!f) return false;
+  const h = Math.min((room / BODY[station] / f.w) * f.h, tall * 1.12);
+  const w = (h / f.h) * f.w;
+  return blit(ctx, name, -w / 2, -h, w, h);
+}
+
 const SKIN = {
-  coffee: { face: '#e2604f', side: '#a93c31', fill: '#6b3d26', name: '咖啡', unit: '#6b3d26' },
-  milk: { face: '#4fa3c7', side: '#2f7596', fill: '#fff7ea', name: '奶泡', unit: '#fff7ea' },
+  coffee: { panel: 'red', icon: 'beans', face: '#e2604f', side: '#a93c31', fill: '#6b3d26', name: '咖啡', unit: '#6b3d26' },
+  milk: { panel: 'blue', icon: 'foam', face: '#4fa3c7', side: '#2f7596', fill: '#fff7ea', name: '奶泡', unit: '#fff7ea' },
 };
 
 function drawPump(ctx, r, day, t, a) {
@@ -92,14 +120,17 @@ function drawPump(ctx, r, day, t, a) {
     const x = -r.w / 2;
     const y = -r.h;
     if (day.fever > 0) box(ctx, x - 7, y - 7, r.w + 14, r.h + 14, 34, `rgba(255,220,80,${(0.65 + wave(t, 22) * 0.3).toFixed(3)})`);
-    box(ctx, x, y + 8, r.w, r.h - 8, 28, skin.side, INK, 6);
-    box(ctx, x, y, r.w, r.h - 12, 28, skin.face, INK, 6);
+    if (!panel(ctx, skin.panel, x, y, r.w, r.h, 40, small ? 0.6 : 0.8)) {
+      box(ctx, x, y + 8, r.w, r.h - 8, 28, skin.side, INK, 6);
+      box(ctx, x, y, r.w, r.h - 12, 28, skin.face, INK, 6);
+    }
     const barH = small ? 26 : 34;
     const barY = small ? y + 12 : -100;
     if (!small) {
       const art = barY - y - 24;
       at(ctx, 0, barY - 10, 1 + press * 0.1, 1 - press * 0.12, press ? wave(t, 70) * 0.05 : 0, () => {
-        if (r.station === 'coffee') sprite(ctx, 'machine', 0, 0, Math.min(art, (r.w - 24) * 0.86));
+        if (drawMachine(ctx, r.station, day, press, r.w - 56, art)) return;
+        if (r.station === 'coffee') brewer(ctx, Math.min(art, r.w - 40) / 122);
         else jug(ctx, Math.min(art, r.w - 40) / 122, ratio);
       });
     }
@@ -107,14 +138,16 @@ function drawPump(ctx, r, day, t, a) {
     if (ratio > 0.02) box(ctx, x + 25, barY + 5, Math.max(14, (r.w - 50) * ratio), barH - 10, 8, skin.fill);
     // 库存：大数字，出餐时一眼看还剩几份
     const by = small ? y + 66 : -40;
-    ell(ctx, x + (small ? 34 : 50), by, small ? 20 : 27, small ? 20 : 27, skin.unit, INK, 5);
-    text(ctx, `×${stock}`, x + (small ? 62 : 86), by + 1, small ? 36 : 52, stock ? '#fffdf6' : '#ffd0c4', { align: 'left', outline: INK, width: 9 });
+    if (!icon(ctx, skin.icon, x + (small ? 36 : 52), by, small ? 44 : 60)) ell(ctx, x + (small ? 34 : 50), by, small ? 20 : 27, small ? 20 : 27, skin.unit, INK, 5);
+    text(ctx, `×${stock}`, x + (small ? 62 : 86), by + 1, small ? 36 : 52, stock ? '#fffdf6' : '#ffd0c4', { align: 'left', outline: INK, width: 9, max: r.w - (small ? 126 : 176) });
     text(ctx, skin.name, -x - 20, by + 1, small ? 24 : 32, '#fffdf6', { align: 'right', outline: INK, width: 7 });
     // 备料时搓好的料堆在机器上方，看着它变多
     if (prep) {
       for (let i = 0; i < Math.min(stock, 18); i++) {
         const pop = i === stock - 1 ? 1 + press * 0.3 : 1;
-        ell(ctx, x + 34 + (i % 6) * ((r.w - 68) / 5), y + 34 + Math.floor(i / 6) * 34, 14 * pop, 14 * pop, skin.unit, INK, 4);
+        const px = x + 40 + (i % 6) * ((r.w - 80) / 5);
+        const py = y + 40 + Math.floor(i / 6) * 32;
+        if (!icon(ctx, skin.icon, px, py, 38 * pop)) ell(ctx, px, py, 14 * pop, 14 * pop, skin.unit, INK, 4);
       }
     }
     if (prep && !day.started && !stock) text(ctx, '狂搓！', 0, y + 34, 44, '#ffe37a', { outline: INK, width: 11 });

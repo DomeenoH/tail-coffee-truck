@@ -1,4 +1,5 @@
 // 布局和静态背景。内容坐标：x=0 是屏幕中轴，y=0 是可用区顶边；背景会铺到整个视口。
+import { blit, hasArt, sizeOf } from './art.js';
 import { INK, box, ell, fluff, line, paw, shape, text } from './draw.js';
 
 export const PLANS = {
@@ -119,7 +120,7 @@ function truck(ctx, g) {
 }
 
 // 窗台下面的车身。尾巴画完后再盖一遍，挡住窗台以下的身体。
-export function skirt(ctx, g) {
+function skirt(ctx, g) {
   const ww = g.w - 24;
   ctx.fillStyle = '#a35a3c';
   ctx.fillRect(-ww / 2, g.sill, ww, 60);
@@ -128,7 +129,7 @@ export function skirt(ctx, g) {
   cream(ctx, -ww / 2, ww / 2, g.sill + 60);
 }
 
-export function awning(ctx, g) {
+function awning(ctx, g) {
   const half = g.w / 2 - 2;
   const n = 9;
   const w = (half * 2) / n;
@@ -150,7 +151,7 @@ export function awning(ctx, g) {
   box(ctx, -half - 8, y - 14, half * 2 + 16, 18, 9, '#c9602f', INK, 5);
 }
 
-export function sill(ctx, g) {
+function sill(ctx, g) {
   const ww = g.w - 8;
   box(ctx, -ww / 2, g.sill - 12, ww, 26, 11, '#e9b77d', INK, 5.5);
   line(ctx, [[-ww / 2 + 16, g.sill - 3], [ww / 2 - 16, g.sill - 3]], '#f7d3a1', 5);
@@ -160,6 +161,12 @@ export function counter(ctx, g) {
   const width = g.right - g.left + 40;
   const x = g.left - 20;
   const { front } = g;
+  if (hasArt('counter')) {
+    // 柜身没有东西会动，已经画进背景。
+    blit(ctx, 'counter', x, g.counter, width, front - g.counter, [0, 0, 1, BOARD]);
+    line(ctx, [[g.left - 10, g.counter], [g.right + 10, g.counter]], INK, 5);
+    return;
+  }
   ctx.fillStyle = '#efc48d';
   ctx.fillRect(x, g.counter, width, front - g.counter);
   for (let y = g.counter + 46; y < front; y += 48) line(ctx, [[g.left, y], [g.right, y]], 'rgba(178,116,66,.28)', 4);
@@ -175,12 +182,59 @@ export function counter(ctx, g) {
   for (let px = Math.ceil(g.left / 90) * 90; px < g.right; px += 90) line(ctx, [[px, front + 22], [px, g.bottom]], 'rgba(120,68,42,.2)', 5);
 }
 
-export function backdrop(ctx, g) {
-  park(ctx, g);
-  truck(ctx, g);
+// 台面图里上面这么多是台面，下面是木板。
+const BOARD = 0.19;
+// 车图里几条线的位置（占图高、图宽的比例）：货厢地板前沿，和地板横向的两端。
+const VAN = { lip: 0.6, left: 0.14, right: 0.86, foot: 0.7 };
+
+// 地板前沿对准窗台那条线，店长站的位置就不用变。
+function vanRect(g) {
+  const f = sizeOf('truck');
+  const w = g.tail * 2.4;
+  const h = (w * f.h) / f.w;
+  return { x: -w / 2, y: g.sill - VAN.lip * h, w, h };
 }
 
-export function lights(ctx, g, t) {
+function sign(ctx, g) {
+  const y = g.awning - 39;
+  box(ctx, -128, y - 29, 256, 58, 20, '#5f3013', INK, 6);
+  paw(ctx, -98, y, 15, '#ffd98a');
+  text(ctx, '尾巴咖啡车', 14, y, 36, '#fff6e0');
+}
+
+// 店长身后的车。
+export function truckBack(ctx, g, t) {
+  if (!hasArt('truck')) { lights(ctx, g, t); awning(ctx, g); return; }
+  sign(ctx, g);
+}
+
+// 盖住店长腿的那截车身。
+export function truckFront(ctx, g) {
+  if (!hasArt('truck')) { skirt(ctx, g); sill(ctx, g); return; }
+  const r = vanRect(g);
+  const part = [VAN.left, VAN.lip, VAN.right, VAN.foot];
+  blit(ctx, 'truck', r.x + part[0] * r.w, r.y + part[1] * r.h, (part[2] - part[0]) * r.w, (part[3] - part[1]) * r.h, part);
+}
+
+export function backdrop(ctx, g) {
+  scenery(ctx, g);
+  blit(ctx, 'counter', g.left - 20, g.front, g.right - g.left + 40, g.bottom - g.front + 20, [0, BOARD, 1, 1]);
+}
+
+function scenery(ctx, g) {
+  if (hasArt('bg-park')) {
+    // 等比铺满整屏，地面对到车轮附近。
+    const f = sizeOf('bg-park');
+    const k = Math.max((g.right - g.left) / f.w, (g.bottom - g.top) / f.h);
+    blit(ctx, 'bg-park', (-f.w * k) / 2, g.top, f.w * k, f.h * k);
+  } else park(ctx, g);
+  if (!hasArt('truck')) { truck(ctx, g); return; }
+  const r = vanRect(g);
+  ell(ctx, 0, r.y + r.h - 8, r.w * 0.42, 20, 'rgba(90,58,46,.22)');
+  blit(ctx, 'truck', r.x, r.y, r.w, r.h);
+}
+
+function lights(ctx, g, t) {
   // 店名每帧画：背景只画一次，那时包内字体可能还没生效。
   text(ctx, '尾巴咖啡车', 14, g.awning - 39, 36, '#fff6e0');
   const half = g.w / 2 + 40;

@@ -11,6 +11,7 @@
 3. 结算：过关挑一张强化卡，直接开下一局。
 
 一局最多气跑 2 位，超了就从第 1 局重来。第 6 局有大胃王。
+偶尔会来有名字的熟客：时闲、星遂、雪碧澄、瑞凛。瑞凛怕生，多见几次就熟了。
 Feed 里跟着大按钮一下一下点，就能做完一杯。
 
 ## 目录
@@ -23,6 +24,9 @@ project/            小站工程，打包的就是它
   src/day.js        一局三段的模拟，不碰画面
   src/shop.js       把发生的事变成画面、声音和震动
   src/bench.js      台面和点按区域
+  src/npcs.js       四位特殊客人：台词、偏好、出现概率
+  src/guests.js     顾客和名字牌怎么画；没图时用 animals.js 顶上
+  src/art.js        图片加载和九宫格；frames.js 是生成的，不要手改
   src/panels.js     预告板、选卡、打烊和通关
   src/session.js    一轮的进度；archive.js 存云档
 assets/art/         官方原图，不进包
@@ -37,7 +41,7 @@ tests/              规则单测
 npm test                                  # 规则单测
 node tools/balance.mjs                    # 三种手速各打很多轮
 npm i --no-save playwright-core && npm run playtest
-python3 tools/build_art.py                # 换了立绘
+python3 tools/build_art.py                # 换了 assets/art 里的图
 python3 tools/build_font.py <字体.ttf>    # 改了文案，不跑会缺字
 python3 tools/build_audio.py              # 改了声音
 ```

@@ -10,7 +10,7 @@ import { chromium } from 'playwright-core';
 const ROOT = path.resolve(import.meta.dirname, '../project');
 const OUT = path.resolve(process.argv[2] || '/tmp/tail-shots');
 fs.mkdirSync(OUT, { recursive: true });
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mp3': 'audio/mpeg', '.ttf': 'font/ttf', '.json': 'application/json', '.png': 'image/png' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mp3': 'audio/mpeg', '.ttf': 'font/ttf', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg' };
 const server = http.createServer((req, res) => {
   const file = path.join(ROOT, req.url.split('?')[0].replace(/^\/$/, '/index.html'));
   if (!file.startsWith(ROOT) || !fs.existsSync(file)) { res.writeHead(404).end(); return; }
@@ -80,14 +80,15 @@ function host({ areas: zones, start, noArea, store: saved }) {
 
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || '/usr/bin/chromium', args: ['--no-sandbox', '--autoplay-policy=no-user-gesture-required'] });
 
-async function open({ w, h, dpr = 2, start = 'feed', noArea = false, official = false, store = null }) {
+async function open({ w, h, dpr = 2, start = 'feed', noArea = false, official = false, store = null, block = null }) {
   const context = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: dpr, hasTouch: true, isMobile: true });
   const page = await context.newPage();
   const errors = [];
   const outside = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  page.on('console', (m) => { if (m.type() === 'error' && !m.text().includes('favicon')) errors.push(m.text()); });
+  page.on('console', (m) => { if (m.type() === 'error' && !m.text().includes('favicon') && !(block && m.text().includes('Failed to load resource'))) errors.push(m.text()); });
   page.on('request', (r) => { if (!r.url().startsWith(URL_BASE)) outside.push(r.url()); });
+  if (block) await page.route(block, (r) => r.abort());
   await page.route('**/favicon.ico', (r) => r.fulfill({ status: 204 }));
   await page.addInitScript(host, { areas: areas(w, h, official), start, noArea, store });
   await page.goto(URL_BASE);
@@ -307,6 +308,79 @@ await lazy.page.waitForTimeout(1500);
 await lazy.shot('lose');
 check('没过就打烊，从第 1 局重来', await lazy.page.evaluate(() => PLAY.session.save.run.round === 1 && PLAY.session.save.run.cards.length === 0) && lazy.errors.length === 0);
 await lazy.context.close();
+
+// 特殊客人：真的走一遍出场、不耐烦、暴怒、开心。只改抽取概率，其余都走正式代码。
+async function meetNpc(id, label, { store, block = null, round = 4 } = {}) {
+  const p = await open({ w: 390, h: 844, store: store || saved(round, []), block });
+  await p.page.waitForTimeout(700);
+  await p.page.evaluate(async (who) => {
+    const { NPC, NPCS } = await import('/src/npcs.js');
+    NPC.chance = 1;
+    for (const [key, npc] of Object.entries(NPCS)) npc.weight = key === who ? 1 : 0;
+  }, id);
+  await p.page.evaluate(() => HOST.go('detail'));
+  await p.page.waitForFunction(() => PLAY.day());
+  await p.page.waitForTimeout(600);
+  // 跳到特殊客人那一单，备好料
+  const order = await p.page.evaluate(() => {
+    const d = PLAY.day();
+    const i = d.orders.findIndex((o) => o.npc);
+    d.results = Array(i).fill(true);
+    d.served = i;
+    d.next = i;
+    Object.assign(d, { started: true, phase: 'serve', stock: { coffee: 20, milk: 20 } });
+    return { npc: d.orders[i].npc, items: d.orders[i].items.map((item) => item.kind) };
+  });
+  await p.page.waitForFunction(() => PLAY.day().customers[0] && PLAY.day().customers[0].state === 'wait');
+  const seen = await p.page.evaluate(() => { const [c] = PLAY.day().customers; window.guest = c; return { kind: c.kind, name: c.npc && c.npc.name, tag: c.npc && c.npc.tag, shout: c.shout }; });
+  if (block) return { ...p, order, seen };
+  await p.page.waitForTimeout(450);
+  await p.shot(`${label}-calm`);
+  for (const [mood, ratio] of [['tired', 0.45], ['angry', 0.2]]) {
+    await p.page.evaluate((k) => { guest.patience = guest.max * k; }, ratio);
+    await p.page.waitForTimeout(200);
+    await p.shot(`${label}-${mood}`);
+  }
+  await p.page.evaluate(() => { guest.patience = guest.max; });
+  while (await p.page.evaluate(() => guest.state === 'wait')) {
+    const at = await p.page.evaluate(() => {
+      const d = PLAY.day();
+      const i = d.tray.findIndex((cup) => cup && d.wants(cup) === guest);
+      const kind = guest.items.find((item) => !item.done).kind;
+      const r = PLAY.all('detail', d).find((b) => (i >= 0 ? b.act === 'serve' && b.at === i : b.act === 'make' && b.kind === kind));
+      return { x: r.x + r.w / 2, y: r.y + r.h / 2 };
+    });
+    await p.tap('detail', at.x, at.y);
+    await p.page.waitForTimeout(90);
+  }
+  await p.page.waitForTimeout(160);
+  await p.shot(`${label}-happy`);
+  const end = await p.page.evaluate(() => ({ state: guest.state, word: guest.word }));
+  await p.page.waitForTimeout(3300);
+  return { ...p, order, seen, end, met: JSON.parse(await p.page.evaluate(() => HOST.store)).met };
+}
+for (const [id, name] of [['shixian', '时闲'], ['xingsui', '星遂'], ['xuebicheng', '雪碧澄'], ['ruilin', '瑞凛']]) {
+  const r = await meetNpc(id, `npc-${id}`);
+  check(`${name} 出场、送走、记下见面`, r.seen.kind === `npc-${id}` && r.seen.name === name && r.end.state === 'happy' && r.met[id] === 1 && r.errors.length === 0, JSON.stringify([r.seen, r.order.items, r.end, r.met]));
+  if (id === 'shixian') check('时闲只点加浓和美式，至少两杯', r.order.items.length >= 2 && r.order.items.every((k) => k === 'strong' || k === 'americano'));
+  if (id === 'ruilin') check('瑞凛第一次怕生', r.seen.tag === '有点怕生');
+  await r.context.close();
+}
+const again = await meetNpc('ruilin', 'npc-ruilin-warm', { store: JSON.stringify({ ...JSON.parse(saved(4, [])), met: { ruilin: 2 } }) });
+check('瑞凛第三次变熟客', again.seen.tag === '熟客' && again.met.ruilin === 3, JSON.stringify([again.seen, again.end, again.met]));
+await again.context.close();
+const gone = await meetNpc('ruilin', 'npc-missing', { block: '**/npc-*.png' });
+check('特殊客人缺图，换成随机顾客', gone.seen.kind.startsWith('guest-') && !gone.seen.name && gone.errors.length === 0, gone.seen.kind);
+await gone.context.close();
+
+// 图片一张都加载不出来，也能照常做单
+const bare = await open({ w: 390, h: 844, block: '**/assets/art/**' });
+await feedRun(bare, '缺图');
+await bare.tap('feed', 0, 884 + 118 + 54);
+await bare.page.waitForFunction(() => PLAY.day());
+const plain = await roundRun(bare, '缺图', 60);
+check('缺图也能打完第 1 局', plain.passed && bare.errors.length === 0, bare.errors[0] || '');
+await bare.context.close();
 
 for (const size of [{ w: 360, h: 640, dpr: 3 }, { w: 430, h: 932, dpr: 3 }, { w: 393, h: 786, noArea: true }]) {
   const label = `${size.w}x${size.h}${size.noArea ? '-无快照' : ''}`;

@@ -6,7 +6,7 @@ export const freshRun = () => ({ round: 1, cards: [], stock: { coffee: 0, milk: 
 
 export const session = {
   feedDay: null, detailDay: null, gifted: false, loads: 0,
-  save: { run: freshRun(), best: { round: 0, score: 0, wins: 0 } },
+  save: { run: freshRun(), best: { round: 0, score: 0, wins: 0 }, met: {} },
 };
 
 // 在 Feed 做成过一单，第一局开局就多两份料，只送一次。
@@ -36,6 +36,11 @@ export function settle(day, rand = Math.random) {
   if (passed) best.wins += 1;
   save.run = freshRun();
   return { ...report, kind: passed ? 'win' : 'lose' };
+}
+
+export function meet(id) {
+  const { met } = session.save;
+  met[id] = (met[id] || 0) + 1;
 }
 
 export function pickCard(key) {

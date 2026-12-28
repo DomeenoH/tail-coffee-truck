@@ -1,6 +1,6 @@
 // 入口：画布、安全区、生命周期、首屏就绪、主循环。玩法在 scenes/ 和 src/。
 import { createScene as createFeed } from './scenes/feed.js';
-import { loadAllArt, loadArt } from './src/art.js';
+import { loadCore, loadLater } from './src/art.js';
 import { loadSave, writeSave } from './src/archive.js';
 import { setFont } from './src/draw.js';
 import { hush, music, nudge } from './src/sound.js';
@@ -114,7 +114,7 @@ function report() {
   reported = true;
   ready();
   setTimeout(() => {
-    loadAllArt();
+    loadLater();
     loadDetail().catch(() => {});
     loadSave();
   }, 0);
@@ -171,8 +171,11 @@ dy.onLifecycleChange((state) => {
 // 宿主会在后台预启动：即使还不可见，也先把首屏画好再上报。
 relayout();
 if (wanted === 'feed') mount('feed');
-// 尾巴的立绘画上去才算首屏画好。
-loadArt('calm').then(() => {
+// 尾巴、车、背景和台面画上去才算首屏画好；哪张没到就用代码画的顶上，最多等这么久。
+const CORE_WAIT = 1500;
+const core = loadCore().then(() => {
+  layoutKey = '';
+  relayout();
   if (layout && mounted) draw();
-  report();
 });
+Promise.race([core, new Promise((done) => { setTimeout(done, CORE_WAIT); })]).then(report);
