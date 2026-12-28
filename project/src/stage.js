@@ -162,7 +162,10 @@ export function counter(ctx, g) {
   const x = g.left - 20;
   const { front } = g;
   if (hasArt('counter')) {
-    // 柜身没有东西会动，已经画进背景。
+    // 柜身已经画进背景，这里只补最上面一条，盖住顾客垂下来的部分。抖音容器不支持 clip。
+    const cover = 60;
+    const body = g.bottom - front + 20;
+    blit(ctx, 'counter', x, front, width, cover, [0, BOARD, 1, BOARD + ((1 - BOARD) * cover) / body]);
     blit(ctx, 'counter', x, g.counter, width, front - g.counter, [0, 0, 1, BOARD]);
     line(ctx, [[g.left - 10, g.counter], [g.right + 10, g.counter]], INK, 5);
     return;

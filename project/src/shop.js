@@ -240,13 +240,7 @@ export function createShop(scene) {
       drawKeeper(ctx);
       truckFront(ctx, g);
       drawSpeech(ctx);
-      // 顾客只露到台面前沿，再往下是柜身。
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(g.left - 20, g.top - 20, g.right - g.left + 40, g.front - g.top + 20);
-      ctx.clip();
       day.customers.forEach((c) => drawCustomer(ctx, c));
-      ctx.restore();
       counter(ctx, g);
       day.customers.forEach((c) => { if (c.npc && (c.state === 'wait' || c.state === 'happy')) drawPlate(ctx, g, c, g.slotX(c.slot)); });
       if (!feed) daylight(ctx, g, (day.n - 1) / 6);
