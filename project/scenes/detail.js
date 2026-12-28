@@ -1,7 +1,8 @@
 // 详情：主菜单 → 一局三段（备料、出餐、结算选卡）连打六局 → 打烊，回去买升级再来。
+import { COLORS, surface, title } from '../src/skin.js';
 import { hasArt, loadNpc } from '../src/art.js';
 import { createDay } from '../src/day.js';
-import { INK, at, backOut, box, clamp, text } from '../src/draw.js';
+import { INK, at, backOut, clamp, text } from '../src/draw.js';
 import { drawClose, drawDrive } from '../src/drive.js';
 import { glyph } from '../src/glyphs.js';
 import { backRect, buyRect, dexRects, drawDex, drawMenu, drawUpgrades, menuRects, upRects } from '../src/menu.js';
@@ -97,7 +98,7 @@ export function createScene(app) {
   // 一行提示：图标、名字、效果。
   function drawNote(ctx, y, key, name, str, color) {
     at(ctx, 0, y, 1, 1, 0, () => {
-      box(ctx, -262, -52, 524, 104, 30, 'rgba(58,28,18,.82)', INK, 5);
+      surface(ctx, -262, -52, 524, 104, 30, { top: COLORS.darkTop, bottom: COLORS.darkBottom, shine: false });
       glyph(ctx, key, -208, 0, 84);
       text(ctx, name, -152, -20, 44, color, { align: 'left', outline: INK, width: 11 });
       text(ctx, str, -152, 26, 32, '#fffdf6', { align: 'left', outline: INK, width: 9, max: 400 });
@@ -110,7 +111,7 @@ export function createScene(app) {
     const s = backOut(clamp(k * 6)) * (1 - clamp((k - 0.86) * 8));
     if (s <= 0) return;
     at(ctx, 0, 460, s, s, 0, () => {
-      text(ctx, `第 ${day.n} 局`, 0, -92, 92, '#ffe37a', { outline: INK, width: 18 });
+      title(ctx, `第 ${day.n} 局`, 0, -92, 92, { width: 18 });
       if (day.event) drawNote(ctx, 14, day.event, EVENTS[day.event].name, EVENTS[day.event].text, '#9fe0ff');
       if (combo) drawNote(ctx, day.event ? 128 : 14, COMBOS[combo].need[1], COMBOS[combo].name, COMBOS[combo].text, '#ff9fb8');
     });

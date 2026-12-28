@@ -1,6 +1,7 @@
 // 主菜单和它的两页：永久升级、卡牌图鉴。只负责画和给出点按区域，买和开张由 detail.js 处理。
+import { button, key, paper, seal, title } from './skin.js';
 import { panel } from './art.js';
-import { INK, at, backOut, box, clamp, ell, line, star, text, wave } from './draw.js';
+import { INK, at, backOut, clamp, ell, line, star, text, wave } from './draw.js';
 import { boneIcon, glyph } from './glyphs.js';
 import { CARDS, COMBOS, UPGRADES, levelOf, priceOf } from './rogue.js';
 import { ROUNDS } from './rules.js';
@@ -28,8 +29,8 @@ function plate(ctx, r, skin, press, body) {
   const s = 1 - press * 0.06;
   at(ctx, r.x + r.w / 2, r.y + r.h / 2, s, s, 0, () => {
     if (!panel(ctx, skin, -r.w / 2, -r.h / 2, r.w, r.h, 40, 0.8)) {
-      box(ctx, -r.w / 2, -r.h / 2 + 8, r.w, r.h - 8, 30, '#a5622f', INK, 6);
-      box(ctx, -r.w / 2, -r.h / 2, r.w, r.h - 10, 30, skin === 'button' ? '#ff6a4a' : '#ffb457', INK, 6);
+      const face = skin === 'button' ? button : key;
+      face(ctx, -r.w / 2, -r.h / 2, r.w, r.h - 6, 30, 0, skin === 'key-off' ? { top: '#dccbbd', bottom: '#aa9381' } : {});
     }
     body();
   });
@@ -37,7 +38,7 @@ function plate(ctx, r, skin, press, body) {
 
 function purse(ctx, g, bones, bump) {
   at(ctx, g.w / 2 - 74, 44, 1 + bump * 0.15, 1 + bump * 0.15, 0, () => {
-    box(ctx, -74, -26, 148, 52, 26, '#fff6e2', INK, 5);
+    paper(ctx, -74, -26, 148, 52, 26);
     boneIcon(ctx, -42, 0, 46);
     text(ctx, String(bones), 20, 1, 34, INK, { max: 88 });
   });
@@ -48,7 +49,7 @@ function logo(ctx, t, age) {
   [...'尾巴咖啡车'].forEach((ch, i) => {
     const s = backOut(clamp((age - 0.1 - i * 0.07) * 4));
     if (s <= 0) return;
-    at(ctx, (i - 2) * 88, 134 + wave(t, 2.2, i * 0.7) * 4 - (1 - s) * 60, s, s, (i - 2) * 0.035, () => text(ctx, ch, 0, 0, 84, i < 2 ? '#ffe37a' : '#fffdf6', { outline: INK, width: 20 }));
+    at(ctx, (i - 2) * 88, 134 + wave(t, 2.2, i * 0.7) * 4 - (1 - s) * 60, s, s, (i - 2) * 0.035, () => title(ctx, ch, 0, 0, 84, { fill: i < 2 ? '#ffe37a' : '#fffdf6', width: 20 }));
   });
 }
 
@@ -71,7 +72,7 @@ export function drawMenu(ctx, g, { save, board, t, age, press, hard, bump, canBu
     } else {
       const off = r.act === 'easier' ? hard <= 0 : hard >= save.hard;
       ctx.globalAlpha = off ? 0.35 : 1;
-      ell(ctx, r.x + r.w / 2, r.y + r.h / 2, 32 - p * 4, 32 - p * 4, '#fff6e2', INK, 5);
+      seal(ctx, r.x + r.w / 2, r.y + r.h / 2, 32 - p * 4, '#ffedc9');
       const d = r.act === 'easier' ? -1 : 1;
       line(ctx, [[r.x + r.w / 2 - 6 * d, r.y + r.h / 2 - 12], [r.x + r.w / 2 + 7 * d, r.y + r.h / 2], [r.x + r.w / 2 - 6 * d, r.y + r.h / 2 + 12]], '#d9502f', 8);
       ctx.globalAlpha = 1;
@@ -86,7 +87,7 @@ export function drawMenu(ctx, g, { save, board, t, age, press, hard, bump, canBu
 function page(ctx, g, age) {
   ctx.fillStyle = `rgba(46,20,14,${(clamp(age * 5) * 0.88).toFixed(3)})`;
   ctx.fillRect(g.left - 20, g.top - 20, g.right - g.left + 40, g.bottom - g.top + 40);
-  ell(ctx, backRect.x + 44, 62, 34, 34, '#fff6e2', INK, 5);
+  seal(ctx, backRect.x + 44, 62, 34, '#ffedc9');
   line(ctx, [[backRect.x + 51, 48], [backRect.x + 36, 62], [backRect.x + 51, 76]], '#d9502f', 8);
 }
 
@@ -94,7 +95,11 @@ function tile(ctx, r, i, age, on, fill, body) {
   const s = backOut(clamp((age - i * 0.018) * 5)) * (on ? 1.05 : 1);
   if (s <= 0) return;
   at(ctx, r.x + r.w / 2, r.y + r.h / 2, s, s, 0, () => {
-    box(ctx, -r.w / 2, -r.h / 2, r.w, r.h, 20, fill, on ? '#ff6a4a' : INK, on ? 8 : 5);
+    const locked = fill === '#7a5a4c';
+    paper(ctx, -r.w / 2, -r.h / 2, r.w, r.h, 20, {
+      top: fill, bottom: locked ? '#5d4036' : fill === RARE[2] ? '#edaa42' : fill === RARE[1] ? '#80bad9' : '#eed0a4',
+      stroke: on ? '#ff6a4a' : INK, lineWidth: on ? 7 : 4, shine: !locked, shadow: on,
+    });
     body();
   });
 }

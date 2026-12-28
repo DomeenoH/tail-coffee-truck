@@ -9,18 +9,20 @@
 从本地与远端一致的 `53182d0` 接手，保留既有美术、玩法与材质实现。各阶段代码与交接在同一提交，版本可用 `git log --oneline 53182d0..HEAD` 查询。
 
 1. 修整 `project/src/skin.js` 的 title、shadow、surface、ribbon、progress、seal。标题仅留同字号阴影，投影居中，高光继承透明度，短窄槽与零尺寸安全。新增 `tests/skin.test.mjs`。
+2. 接入 project/src/{hud,bench,menu,panels,shop,guests,entrance}.js 与 project/scenes/{feed,detail}.js。原图优先，材质补齐顶栏、牌面、按键、手指及无图降级。shop.frozen 只看爆单，drawEntrance 在车窗内播放。同步 GAME-SPEC.md 和 tools/playtest.mjs。
 
 ## 3. 已运行验证与真实结果
 
 基线单测 32 项，抖音模拟 61 项，Toy 模拟 15 项，4 倍降速备料和夜市各 60。这些是原版本记录。新一轮本机产物在忽略目录 `.agents_tmp/output/playwright/v1/`。
 
 1. `npm test` 35/35。Chrome Canvas 样张 skin.png 检查了左右投影像素、透明度和 40 到 0 高度的进度条。官方 check 0 错误，3 条关于振动与 Canvas 对象传递的警告。接入实际场景后再检查。图片回传显示占位，不能把像素测试当成美术目验。
+2. 单测 35/35。Chrome 模拟宿主跑过有图与无图菜单、升级、图鉴、做杯、选卡。爆单两种阶段与四位客人专项通过。测耐心须在递杯前，递杯会回耐心。表情测试隔离下一位同品客人，避免重置耐心后订单被抢。
 
 ## 4. 未完成事项与下一步第一条指令
 
 先核对 `git status -sb`、`git log -3 --oneline` 与 `git ls-remote origin refs/heads/feat/xiaozhan-v1`。逐阶段验证、更新本文件、单独提交并推送原分支。
 
-下一步从第 2 阶段接入材质并解除登场阻塞，之后按顺序做首局教学、补图说明及接口、动效、待机、性能、双端回归与抖音交付。命令见 README.md。
+下一步从第 3 阶段做首局教学，然后依次补图接口、动效、待机、性能、双端回归和抖音交付。
 
 ## 5. 关键约束与已排雷结论
 

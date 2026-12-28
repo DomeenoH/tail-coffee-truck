@@ -428,7 +428,7 @@ for (const phase of ['prep', 'serve']) {
   await f.context.close();
 }
 
-// 特殊客人：真的走一遍出场、不耐烦、暴怒、开心。只改抽取概率，其余都走正式代码。
+// 特殊客人：真的走一遍出场、不耐烦、暴怒、开心。固定抽取，单杯订单补一杯以便递出后继续观察表情。
 async function meetNpc(id, label, { store, block = null, round = 4 } = {}) {
   const p = await open({ w: 390, h: 844, store: store || saved(round, []), block });
   await p.page.waitForTimeout(700);
@@ -444,6 +444,7 @@ async function meetNpc(id, label, { store, block = null, round = 4 } = {}) {
   const order = await p.page.evaluate(() => {
     const d = PLAY.day();
     const i = d.orders.findIndex((o) => o.npc);
+    if (d.orders[i].items.length === 1) d.orders[i].items.push({ ...d.orders[i].items[0] });
     d.results = Array(i).fill(true);
     d.served = i;
     d.next = i;
@@ -451,28 +452,38 @@ async function meetNpc(id, label, { store, block = null, round = 4 } = {}) {
     return { npc: d.orders[i].npc, items: d.orders[i].items.map((item) => item.kind) };
   });
   await p.page.waitForFunction(() => PLAY.day().customers[0]);
-  const seen = await p.page.evaluate(() => { const [c] = PLAY.day().customers; window.guest = c; return { kind: c.kind, name: c.npc && c.npc.name, tag: c.npc && c.npc.tag, shout: c.shout }; });
+  const seen = await p.page.evaluate(() => {
+    const [c] = PLAY.day().customers;
+    // 单独检查这位客人的表情。恢复满耐心后，避免同品订单被另一位更急的客人接走。
+    PLAY.day().spawnIn = 60;
+    window.guest = c;
+    return { kind: c.kind, name: c.npc && c.npc.name, tag: c.npc && c.npc.tag, shout: c.shout };
+  });
   const seated = () => p.page.waitForFunction(() => window.guest.state === 'wait');
   if (block) { await seated(); return { ...p, order, seen }; }
   const showing = () => p.page.evaluate(() => Boolean(PLAY.session.shop.entrance));
-  // 登场时整局冻住、点了没反应；放着不管自己结束，点横幅马上结束。
   const show = { on: await showing() };
-  const before = await p.page.evaluate(snapshot);
+  const before = await p.page.evaluate(() => [PLAY.day().t, PLAY.day().taps]);
   await p.page.waitForTimeout(250);
   await p.shot(`${label}-boss`);
-  await p.tap('detail', -200, 900);
-  await p.tap('detail', -130, 1100);
-  show.frozen = await p.page.evaluate(snapshot) === before && await showing();
-  if (label === 'npc-xingsui') {
-    await p.tap('detail', 0, 240);
-    show.skipped = !(await showing());
-  } else {
-    await p.page.waitForTimeout(1300);
-    show.ended = !(await showing());
-  }
   await seated();
-  await p.tap('detail', -200, 900);
-  show.cooking = await p.page.evaluate(() => PLAY.day().tray.some(Boolean));
+  await p.tap('detail', -130, 1100);
+  const key = await p.page.evaluate(() => {
+    const d = PLAY.day();
+    PLAY.session.shop.rub({ x: 130, y: 1100 });
+    const r = PLAY.all('detail', d).find((b) => b.kind === guest.items[0].kind);
+    return { x: r.x + r.w / 2, y: r.y + r.h / 2 };
+  });
+  await p.tap('detail', key.x, key.y);
+  show.cooking = await p.page.evaluate(() => Boolean(PLAY.day().tray[0]) && guest.patience < guest.max);
+  await p.tap('detail', -200, 790);
+  show.live = await p.page.evaluate(([time, taps]) => {
+    const d = PLAY.day();
+    return !PLAY.session.shop.frozen && !!PLAY.session.shop.entrance && d.t > time
+      && d.taps === taps + 2 && d.prog.milk > 0 && !d.tray[0] && guest.items[0].done;
+  }, before);
+  await p.page.waitForFunction(() => !PLAY.session.shop.entrance);
+  show.ended = !(await showing());
   await p.shot(`${label}-calm`);
   for (const [mood, ratio] of [['tired', 0.45], ['angry', 0.2]]) {
     await p.page.evaluate((k) => { guest.patience = guest.max * k; }, ratio);
@@ -500,7 +511,7 @@ async function meetNpc(id, label, { store, block = null, round = 4 } = {}) {
 for (const [id, name] of [['shixian', '时闲'], ['xingsui', '星遂'], ['xuebicheng', '雪碧澄'], ['ruilin', '瑞凛']]) {
   const r = await meetNpc(id, `npc-${id}`);
   check(`${name} 出场、送走、记下见面`, r.seen.kind === `npc-${id}` && r.seen.name === name && r.end.state === 'happy' && r.met[id] === 1 && r.errors.length === 0, JSON.stringify([r.seen, r.order.items, r.end, r.met]));
-  check(`${name} 登场时整局冻住，结束后接着做单`, r.show.on && r.show.frozen && r.show.cooking && (r.show.ended || r.show.skipped), JSON.stringify(r.show));
+  check(`${name} 登场期间计时、点搓、做杯、递杯`, r.show.on && r.show.live && r.show.cooking && r.show.ended, JSON.stringify(r.show));
   if (id === 'shixian') check('时闲只点加浓和美式，至少两杯', r.order.items.length >= 2 && r.order.items.every((k) => k === 'strong' || k === 'americano'));
   if (id === 'ruilin') check('瑞凛第一次怕生', r.seen.tag === '有点怕生');
   await r.context.close();

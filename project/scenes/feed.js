@@ -1,7 +1,8 @@
 // Feed：平台只允许独立单击，所以每一下都单独算数，不看点得快不快；狂点在详情页。
+import { button, paper } from '../src/skin.js';
 import { createDay } from '../src/day.js';
 import { panel } from '../src/art.js';
-import { INK, at, box, line, paw, text, wave } from '../src/draw.js';
+import { INK, at, line, paw, text, wave } from '../src/draw.js';
 import { platform } from '../src/platform.js';
 import { MENU } from '../src/rules.js';
 import { session } from '../src/session.js';
@@ -39,8 +40,7 @@ export function createScene(app) {
     const s = 1 + wave(t, 8) * 0.02;
     at(ctx, 0, r.y + r.h / 2, s, s, 0, () => {
       if (!panel(ctx, 'button', -r.w / 2, -r.h / 2 + pushed * 5, r.w, r.h, 40, 0.8)) {
-        box(ctx, -r.w / 2, -r.h / 2 + 9, r.w, r.h - 9, 36, '#a93c31', INK, 6);
-        box(ctx, -r.w / 2, -r.h / 2 + pushed * 8, r.w, r.h - 11, 36, '#ff6a4a', INK, 6);
+        button(ctx, -r.w / 2, -r.h / 2, r.w, r.h - 7, 36, pushed);
       }
       text(ctx, label, 0, pushed * 8 - 1, 50, '#fffdf6', { outline: INK, width: 11, max: r.w - 40 });
     });
@@ -49,7 +49,7 @@ export function createScene(app) {
   function drawEntry(ctx) {
     const r = entry();
     at(ctx, 0, r.y + r.h / 2, 1, 1, 0, () => {
-      box(ctx, -r.w / 2, -36, r.w, 72, 36, '#fff6e2', INK, 5);
+      paper(ctx, -r.w / 2, -36, r.w, 72, 36, { lineWidth: 5 });
       paw(ctx, -114, 0, 18, '#ff6a4a');
       text(ctx, '帮尾巴出餐', 0, 1, 36, INK, { max: 184 });
       const x = 112 + wave(t, 7) * 4;

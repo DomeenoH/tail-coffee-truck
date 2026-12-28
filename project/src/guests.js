@@ -1,7 +1,8 @@
 // 顾客：四表情半身图，腰部切口藏在台面后面。图没到就用代码画的小动物顶上。
+import { paper } from './skin.js';
 import { drawAnimal } from './animals.js';
 import { hasArt, sprite } from './art.js';
-import { box, ell, INK, shape, text, textWidth, wave } from './draw.js';
+import { ell, INK, shape, text, textWidth, wave } from './draw.js';
 
 const SIZE = 240;
 // 腰部切口比台面低这么多。
@@ -50,6 +51,6 @@ export function drawPlate(ctx, g, c, x) {
   const { name } = c.npc;
   const y = (g.counter + g.front) / 2;
   const w = textWidth(ctx, name, 26) + 26;
-  box(ctx, x - w / 2, y - 20, w, 40, 14, '#fff6e2', INK, 5);
+  paper(ctx, x - w / 2, y - 19, w, 38, 12, { shadowDy: 2, lineWidth: 4 });
   text(ctx, name, x, y + 1, 26, '#c9502f');
 }

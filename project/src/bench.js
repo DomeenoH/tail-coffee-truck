@@ -1,4 +1,5 @@
 // 台面：出餐格、饮品键、两台机器。备料时机器占满整个台面。点按区域和画面用同一份矩形。
+import { gradient, key, progress, surface } from './skin.js';
 import { blit, icon, panel, sizeOf } from './art.js';
 import { INK, at, box, clamp, ell, heart, line, shape, text, wave } from './draw.js';
 import { MENU } from './rules.js';
@@ -59,8 +60,7 @@ function drawKeys(ctx, rects, day, t, a) {
     const drop = (a.press[r.kind] || 0) * 8;
     const cx = r.x + r.w / 2 + wave(t, 60) * 7 * (a.shake[r.kind] || 0);
     if (!panel(ctx, ready ? 'key' : 'key-off', r.x, r.y + drop * 0.6, r.w, r.h, 40, 0.7)) {
-      box(ctx, r.x, r.y + 8, r.w, r.h - 8, 20, ready ? '#b4553f' : '#9b8b80', INK, 5);
-      box(ctx, r.x, r.y + drop, r.w, r.h - 10, 20, ready ? '#ffb457' : '#d8cbbd', INK, 5);
+      key(ctx, r.x, r.y + drop * 0.6, r.w, r.h - 6, 20, 0, ready ? {} : { top: '#e1d6c7', bottom: '#ab998b' });
     }
     itemIcon(ctx, { kind: r.kind }, cx, r.y + drop + r.h * 0.45, 1.16);
   }
@@ -120,8 +120,7 @@ function drawPump(ctx, r, day, t, a) {
     const y = -r.h;
     if (day.fever > 0) box(ctx, x - 7, y - 7, r.w + 14, r.h + 14, 34, `rgba(255,220,80,${(0.65 + wave(t, 22) * 0.3).toFixed(3)})`);
     if (!panel(ctx, skin.panel, x, y, r.w, r.h, 40, small ? 0.6 : 0.8)) {
-      box(ctx, x, y + 8, r.w, r.h - 8, 28, skin.side, INK, 6);
-      box(ctx, x, y, r.w, r.h - 12, 28, skin.face, INK, 6);
+      surface(ctx, x, y, r.w, r.h - 8, 28, { top: skin.face, bottom: skin.side, lineWidth: 5 });
     }
     const wide = !small && !prep;
     const barH = small ? 26 : wide ? 26 : 34;
@@ -134,8 +133,7 @@ function drawPump(ctx, r, day, t, a) {
         if (r.station === 'coffee') brewer(ctx, s); else jug(ctx, s, ratio);
       });
     }
-    box(ctx, x + 20, barY, r.w - 40, barH, 12, '#3f2c28', INK, 5);
-    if (ratio > 0.02) box(ctx, x + 25, barY + 5, Math.max(14, (r.w - 50) * ratio), barH - 10, 8, skin.fill);
+    progress(ctx, x + 20, barY, r.w - 40, barH, ratio, { top: r.station === 'coffee' ? '#c88a57' : '#ffffff', bottom: skin.fill });
     // 库存：大数字，出餐时一眼看还剩几份
     const [ix, iy, tx, ty] = small ? [-34, y + 66, -4, y + 67] : wide ? [r.w * 0.27, y + (barY - y) * 0.3, r.w * 0.27, y + (barY - y) * 0.68] : [-46, -40, -6, -39];
     const size = (small ? 46 : 64) * (1 + press * 0.12);
@@ -156,7 +154,8 @@ export function drawBench(ctx, g, day, t, a) {
 export function drawPointer(ctx, r, t) {
   const push = Math.abs(wave(t, 7)) * 14;
   at(ctx, r.x + r.w * 0.72, r.y + r.h * 0.55 + push, 1, 1, -0.35, () => {
-    shape(ctx, [[-9, 4], [-9, -34], [0, -46, 9, -34], [9, -4], [34, 0, 32, 20], [30, 50, 6, 50], [-14, 50, -26, 26], [-32, 12, -20, 10], [-9, 18]], '#fffdf6', INK, 5);
+    ell(ctx, 1, -32, 15 + push * 0.6, 8 + push * 0.3, null, '#ffb457', 5);
+    shape(ctx, [[-9, 4], [-9, -34], [0, -46, 9, -34], [9, -4], [34, 0, 32, 20], [30, 50, 6, 50], [-14, 50, -26, 26], [-32, 12, -20, 10], [-9, 18]], gradient(ctx, 0, -40, 64, 90, '#fffdf6', '#f5ce9f'), INK, 5);
     line(ctx, [[10, 6], [10, 18]], INK, 4);
     line(ctx, [[21, 9], [21, 20]], INK, 4);
   });

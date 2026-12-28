@@ -1,4 +1,5 @@
 // 备料时的预告板，和结算那一屏（过关选卡、通关、打烊）。只负责画和给出点按区域。
+import { COLORS, button, key, paper, ribbon, seal, shadow, surface, title } from './skin.js';
 import { money, panel } from './art.js';
 import { itemIcon } from './bench.js';
 import { INK, at, backOut, box, clamp, easeOut, ell, line, shape, text, wave } from './draw.js';
@@ -24,7 +25,7 @@ export function drawForecast(ctx, g, day, t, wait) {
   at(ctx, 0, (g.sill + g.counter) / 2 + 14, s, s, 0, () => {
     if (!panel(ctx, 'board', -wide / 2, -92, wide, 184, 34, 0.9)) {
       box(ctx, -wide / 2, -92, wide, 184, 26, '#4a332b', INK, 7);
-      box(ctx, -wide / 2 + 12, -80, wide - 24, 160, 18, '#3f5a4c');
+      surface(ctx, -wide / 2 + 12, -80, wide - 24, 160, 18, { top: COLORS.darkTop, bottom: COLORS.darkBottom, shadow: false, shine: false });
     }
     kinds.forEach((kind, i) => {
       const x = (i - (kinds.length - 1) / 2) * 104;
@@ -53,8 +54,9 @@ function drawCard(ctx, r, { cards, age, i, t, picked }) {
   at(ctx, 0, r.y + r.h / 2, s, s, tilt, () => {
     const x = -r.w / 2;
     const y = -r.h / 2;
+    shadow(ctx, x, y, r.w, r.h, 30);
     if (card.rare) box(ctx, x - 7, y - 7, r.w + 14, r.h + 14, 34, GLOW[card.rare]);
-    if (!panel(ctx, chosen || card.rare === 2 ? 'card-gold' : 'card', x, y, r.w, r.h, 44, 0.8)) box(ctx, x, y, r.w, r.h, 30, RARE[card.rare], INK, 6);
+    if (!panel(ctx, chosen || card.rare === 2 ? 'card-gold' : 'card', x, y, r.w, r.h, 44, 0.8)) paper(ctx, x, y, r.w, r.h, 30, { top: RARE[card.rare], bottom: GLOW[card.rare] || COLORS.paperBottom, shadow: false });
     if (card.rare === 2) {
       const k = (t * 0.55 + i * 0.3) % 1.6;
       const sx = x + 24 + k * (r.w - 110);
@@ -69,7 +71,7 @@ function drawCard(ctx, r, { cards, age, i, t, picked }) {
     if (fresh) {
       const beat = 1 + Math.abs(wave(t, 5)) * 0.06;
       at(ctx, r.w / 2 - 84, y + 30, beat, beat, 0.06, () => {
-        box(ctx, -72, -22, 144, 44, 22, '#ff4a6a', INK, 5);
+        button(ctx, -72, -22, 144, 44, 22);
         text(ctx, COMBOS[fresh].name, 0, 1, 28, '#fffdf6', { max: 124 });
       });
     }
@@ -80,7 +82,10 @@ function drawCard(ctx, r, { cards, age, i, t, picked }) {
 function drawButton(ctx, r, label, t, pressed, skin = 'button') {
   const s = 1 + (skin === 'button' ? wave(t, 8) * 0.02 : 0);
   at(ctx, r.x + r.w / 2, r.y + r.h / 2, s, s, 0, () => {
-    if (!panel(ctx, skin, -r.w / 2, -r.h / 2 + pressed * 5, r.w, r.h, 40, 0.8)) box(ctx, -r.w / 2, -r.h / 2 + pressed * 7, r.w, r.h - 11, 36, skin === 'button' ? '#ff6a4a' : '#ffb457', INK, 6);
+    if (!panel(ctx, skin, -r.w / 2, -r.h / 2 + pressed * 5, r.w, r.h, 40, 0.8)) {
+      const face = skin === 'button' ? button : key;
+      face(ctx, -r.w / 2, -r.h / 2, r.w, r.h - 7, 36, pressed);
+    }
     text(ctx, label, 0, pressed * 7 - 2, 46, '#fffdf6', { outline: INK, width: 10, max: r.w - 36 });
   });
 }
@@ -99,14 +104,14 @@ export function drawPick(ctx, g, { day, run, report, age, t, picked, pressed }) 
   // 店长趴在横幅后面，下半身让横幅挡住。
   drawTail(ctx, 0, 262 + (1 - s) * 120, 210, { t, mood: 'happy' });
   at(ctx, 0, 272, s, s, 0, () => {
-    box(ctx, -216, -44, 432, 88, 26, '#ff6a4a', INK, 7);
-    text(ctx, `第 ${run.round} 局过关`, 0, 1, 56, '#fffdf6', { outline: INK, width: 13, max: 400 });
+    ribbon(ctx, -216, -44, 432, 88);
+    title(ctx, `第 ${run.round} 局过关`, 0, 1, 56, { fill: COLORS.white, width: 13, max: 400 });
   });
   if (report && day.over) earned(ctx, run.rolls ? -230 : -150, 398, 46, day.income + report.interest, report.bones);
   if (run.rolls && !picked) {
     const r = rerollRect;
     at(ctx, r.x + r.w / 2, r.y + r.h / 2, 1 - pressed * 0.1, 1 - pressed * 0.1, 0, () => {
-      ell(ctx, 0, 0, 44, 44, '#fff6e2', INK, 6);
+      seal(ctx, 0, 0, 44, '#ffedc9');
       glyph(ctx, 'shuffle', -2, 0, 58);
       ell(ctx, 32, 28, 18, 18, '#ff6a4a', INK, 4);
       text(ctx, String(run.rolls), 32, 29, 26, '#fffdf6');
@@ -123,8 +128,8 @@ export function drawEnd(ctx, g, { report, best, age, t, pressed, ready, board })
   veil(ctx, g, clamp(age * 4) * 0.8);
   at(ctx, 0, (1 - backOut(age * 2.2)) * -900, 1, 1, 0, () => {
     drawTail(ctx, 0, 330, 250, { t, mood: win || report.record ? 'happy' : 'sad' });
-    box(ctx, -256, 290, 512, board ? 760 : 690, 40, '#fff6e2', INK, 8);
-    text(ctx, win ? '六局全过' : '今天打烊了', 0, 366, 66, win ? '#ffe37a' : '#ff9c8a', { outline: INK, width: 14, max: 470 });
+    paper(ctx, -256, 290, 512, board ? 760 : 690, 40, { lineWidth: 7 });
+    title(ctx, win ? '六局全过' : '今天打烊了', 0, 366, 66, { fill: win ? '#ffe37a' : '#ff9c8a', width: 14, max: 470 });
     for (let i = 0; i < ROUNDS; i++) {
       const done = i < report.round - (win ? 0 : 1);
       ell(ctx, (i - (ROUNDS - 1) / 2) * 52, 444, 15, 15, done ? '#6cbf63' : i === report.round - 1 ? '#ee4f3f' : '#e2d3c0', INK, 5);
