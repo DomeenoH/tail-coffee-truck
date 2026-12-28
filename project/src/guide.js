@@ -11,8 +11,12 @@ function instruction(target) {
 
 export function guide(day) {
   if (day.served || day.over || day.ending) return null;
-  if (day.phase === 'prep' && day.prepared.coffee && day.prepared.milk) return null;
   const target = day.hint();
+  // 学过的机器不再指，只报还缺的数量。全部备齐就收起。
+  if (day.phase === 'prep' && target && day.prepared[target.station]) {
+    const s = target.station;
+    return { str: `${ingredient[s]}还差${day.forecast.need[s] - day.stock[s]}份` };
+  }
   return target ? { target, str: instruction(target) } : null;
 }
 

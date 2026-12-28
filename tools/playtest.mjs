@@ -477,7 +477,9 @@ for (const event of ['rain', 'snow', 'bloom', 'night', 'feast']) {
 // 新手路径，零存档。固定第一单，以便复现缺奶和全盘美式。
 {
   const p = await open({ w: 360, h: 640, start: 'detail' });
+  await p.page.evaluate(() => { window.origRandom = Math.random; Math.random = () => 0.9; });
   await start(p);
+  await p.page.evaluate(() => { Math.random = window.origRandom; });
   await p.page.waitForTimeout(1600);
   const note = () => p.page.evaluate(() => PLAY.session.shop.guidance);
   const pump = async (x) => { for (let i = 0; i < 8; i++) await p.tap('detail', x, 1010); };
@@ -487,7 +489,9 @@ for (const event of ['rain', 'snow', 'bloom', 'night', 'feast']) {
   const milk = (await note()).target.station;
   await p.shot('teach-milk');
   await pump(130);
-  check('各搓一份才收手指', coffee === 'coffee' && milk === 'milk' && !(await note()));
+  const shortage = await note();
+  check('各搓一份收手指，保留精确缺口', coffee === 'coffee' && milk === 'milk' && !shortage?.target && shortage?.str === '咖啡还差5份');
+  await p.shot('teach-shortage');
   await p.page.evaluate(() => {
     const d = PLAY.day();
     d.orders[0].items = [{ kind: 'latte', done: false }];

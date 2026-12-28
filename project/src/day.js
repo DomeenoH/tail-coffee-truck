@@ -169,8 +169,9 @@ export function createDay({ rand = Math.random, emit = () => {}, n = 1, cards = 
     // 眼下最该点什么：Feed 的大按钮和第一局的教学都用它。
     hint() {
       if (day.phase === 'prep') {
-        const first = STATIONS.find((s) => !day.prepared[s]);
-        return { act: 'pump', station: first || (day.stock.coffee <= day.stock.milk ? 'coffee' : 'milk') };
+        const short = (s) => day.stock[s] < day.forecast.need[s];
+        const station = STATIONS.find((s) => short(s) && !day.prepared[s]) || STATIONS.find(short);
+        return station ? { act: 'pump', station } : null;
       }
       const at = day.tray.findIndex((cup) => cup && day.wants(cup));
       if (at >= 0) return { act: 'serve', at };

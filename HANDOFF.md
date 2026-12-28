@@ -18,6 +18,12 @@
 8. tools/playtest.mjs 增加独立的 `--six` 全程触摸回归。空档开张，五次从实际三张候选卡中选择，检查每局继承、六局结算和重新打开后的进度。README.md 补复跑命令。未改游戏规则或存档。
 9. 抖音交付。接续 tools/selftest-actions.json 的点按调整，在同一按钮上交替落点，开张后等车幕打开。完善 tools/verify_preview.mjs 的 verifyPreview，逐档核对点按、音效、时间和画面对比，核实详情冷启动报告来自同一构建。新增 tests/preview.test.mjs，README.md 补双档复跑命令，GAME-SPEC.md 分开记录官方模拟器、模拟宿主和实机验收。未改游戏逻辑、资源和存档。
 
+### 2026-12-28 原草稿 0.0.7 后续复核
+
+接手时本地与远端均为 `59967f7`，比 `9591ced` 多 10 个提交。先复跑再向店主报问题，基线截图放在本地 `.agents_tmp/output/playwright/audit-59967f7/`。单测 47/47，换图 2/2，抖音模拟 68/68，Toy 模拟 15/15。四倍降速两场景均 60。原上传包官方双档试跑 Feed 135ms、详情 56ms，check 和 pack 0 错误、3 条已知警告。截图使用 OCR、触摸及几何验证，看图仍只回传占位。
+
+1. 首局备料。project/src/day.js 的 hint 只选本局没备够的料。project/src/guide.js 在学会后仅显示剩余数量，备齐后消失。重建 project/fonts/TailRounded.ttf，无缺字。tests/rules.test.mjs 和 tools/playtest.mjs 校验零需求、赠料和缺口。npm test 48/48，Chrome 360×640 全美式专项 2/2，OCR 确认「咖啡还差5份」和备齐后收起。新证据目录为 `.agents_tmp/output/playwright/review-008/`。
+
 ## 3. 已运行验证与真实结果
 
 基线单测 32 项，抖音模拟 61 项，Toy 模拟 15 项，4 倍降速备料和夜市各 60。这些是原版本记录。新一轮本机产物在忽略目录 `.agents_tmp/output/playwright/v1/`。
@@ -42,15 +48,9 @@
 
 ## 4. 未完成事项与下一步第一条指令
 
-先核对 `git status -sb`、`git log -3 --oneline` 与 `git ls-remote origin refs/heads/feat/xiaozhan-v1`。逐阶段验证、更新本文件、单独提交并推送原分支。
+以 `git status -sb`、`git log -6 --oneline`、`git ls-remote origin refs/heads/feat/xiaozhan-v1` 核对进度。每块连同交接独立提交推送。原草稿 0.0.7 已处理成功、未投稿，复核过唯一同名作品。新版本须先完成双端回归、官方 check、pack、双档模拟器，再仅更新该草稿，核实首屏校验，生成本地真机码。禁止发布、新建或重复上传。
 
-第 9 阶段原草稿 0.0.7 处理成功，首屏样式校验已通过，未投稿。禁止重复上传、正式投稿、发布或新建作品。待店主扫码验收。
-
-真机预览图仅在本机忽略目录 `dist/douyin-preview-0.0.7.png`。过期时先用官方 list 和 status 核对唯一同名原草稿、版本和未投稿状态，确认仍为本版后只调用 real-device-preview。不要把任务标识、预览链接或二维码写入 Git。
-
-1. 用抖音扫码，Feed 点七下收 25 金币，点「帮尾巴出餐」进入详情，开张后核对咖啡和奶泡各多一份。
-2. 完整玩一局并选卡，检查控件遮挡、来回搓、切后台恢复、重开读档、声音、振动、帧率与发热。若有异常，记录机型、抖音版本、复现步骤和截图后再定向修。
-3. B 站真实登录、授权、云存储和排行榜仍待平台实测。专图由店主补，沿用 assets/art/gen/PROMPTS.md。
+接着修结算升级入口、六格触控、特殊客人排位，再补无阻塞的拉花、扣盖、爪印动效。
 
 ## 5. 关键约束与已排雷结论
 

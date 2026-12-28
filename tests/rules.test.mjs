@@ -440,16 +440,30 @@ test('老存档补齐新字段；存满也不超过 B 站 1024 字节', () => {
   assert.ok(Buffer.byteLength(JSON.stringify(full)) < 1024, String(Buffer.byteLength(JSON.stringify(full))));
 });
 
-test('首局分别学会两台机器，自带料不跳步，次序可以换', () => {
+test('首局按实际缺口教两台机器，学会后只报数量，备齐后收起', () => {
   for (const first of ['coffee', 'milk']) {
-    const { day } = setup({ stock: { coffee: 1, milk: 1 } });
+    const { day } = setup({ rand: () => 0.9, stock: { coffee: 1, milk: 1 } });
     assert.equal(guide(day).target.station, 'coffee');
     pump(day, first, 8);
     const second = first === 'coffee' ? 'milk' : 'coffee';
     assert.equal(guide(day).target.station, second);
     pump(day, second, 8);
+    assert.deepEqual(guide(day), { str: '咖啡还差4份' });
+    day.stock.coffee = 6;
+    assert.deepEqual(guide(day), { str: '奶泡还差4份' });
+    day.stock.milk = 6;
     assert.equal(guide(day), null);
   }
+});
+
+test('全美式不教奶缸，已带够的原料也不指', () => {
+  const { day } = setup({ rand: () => 0.3 });
+  assert.deepEqual(day.forecast.need, { coffee: 6, milk: 0 });
+  pump(day, 'coffee', 8);
+  assert.deepEqual(guide(day), { str: '咖啡还差5份' });
+  assert.equal(day.hint().station, 'coffee');
+  const ready = setup({ rand: () => 0.9, stock: { coffee: 6 } }).day;
+  assert.equal(guide(ready).target.station, 'milk');
 });
 
 test('满盘先递能送的杯，没人要只能提示，超时不能倒', () => {
