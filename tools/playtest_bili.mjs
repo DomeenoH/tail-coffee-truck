@@ -109,6 +109,14 @@ async function lose(p) {
   await p.page.waitForTimeout(1700);
 }
 
+async function backFromUpgrades(p) {
+  await p.tap(172, 1144);
+  await p.page.waitForTimeout(1300);
+  await p.shot('end-upgrades');
+  await p.tap(-218, 62);
+  await p.page.waitForTimeout(600);
+}
+
 const main = await open({ store: { save: save(3, ['quick', 'keep'], 640) } });
 check('子目录下打开，首屏就绪', main.readyMs < 1500, `${main.readyMs}ms`);
 await main.shot('start');
@@ -122,8 +130,7 @@ await main.shot('end');
 const got = await main.page.evaluate(() => MOCK.mine);
 check('打烊后提交这一轮的总收入', got && got.score === 640 && got.scoreNote.startsWith('第 3 局'), JSON.stringify(got));
 check('一轮只提交一次', (await main.calls()).filter((c) => c === 'submit').length === 1);
-await main.tap(172, 1144);
-await main.page.waitForTimeout(1300);
+await backFromUpgrades(main);
 await main.tap(...RANK);
 await main.page.waitForTimeout(200);
 await main.shot('board-after');
@@ -144,8 +151,7 @@ await main.context.close();
 const guest = await open({ login: false, local: save(3, [], 320) });
 await lose(guest);
 await guest.shot('end-guest');
-await guest.tap(172, 1144);
-await guest.page.waitForTimeout(1300);
+await backFromUpgrades(guest);
 await guest.tap(...RANK);
 await guest.page.waitForTimeout(200);
 await guest.shot('board-guest');

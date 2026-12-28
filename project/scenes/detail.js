@@ -72,13 +72,13 @@ export function createScene(app) {
     shop.open(day, run.event || combo ? READING * 0.92 : OPENING * 0.75, first);
   }
 
-  function toMenu() {
+  function toMenu(page = 'menu') {
     session.detailDay = null;
     shop.close();
     tempo('bgm');
     drive = 0;
     play('engine');
-    turn('menu');
+    turn(page);
   }
 
   function emit(type, data) {
@@ -245,7 +245,7 @@ export function createScene(app) {
       } else if (phase === 'pick') choose(p);
       else if (age > LOCK) {
         if (inside(p, endRects.next)) { play('tap'); press.next = 1; const again = report.hard; leave(() => start(again)); }
-        else if (inside(p, endRects.menu)) { play('tap'); leave(toMenu); }
+        else if (inside(p, endRects.up)) { play('tap'); leave(() => toMenu('up')); }
       }
     },
   };

@@ -24,6 +24,8 @@
 
 1. 首局备料。project/src/day.js 的 hint 只选本局没备够的料。project/src/guide.js 在学会后仅显示剩余数量，备齐后消失。重建 project/fonts/TailRounded.ttf，无缺字。tests/rules.test.mjs 和 tools/playtest.mjs 校验零需求、赠料和缺口。npm test 48/48，Chrome 360×640 全美式专项 2/2，OCR 确认「咖啡还差5份」和备齐后收起。新证据目录为 `.agents_tmp/output/playwright/review-008/`。
 
+2. 结算入口。project/scenes/detail.js 的 toMenu 可直接打开永久升级，project/src/panels.js 的 endRects.up 对应右键。tools/playtest.mjs 验证画布上的磨豆机及返回后的开张，tools/playtest_bili.mjs 覆盖从升级页返回后看榜。npm test 48/48，Chrome 打烊后直达升级和返回 2/2，截图在 upgrade/。
+
 ## 3. 已运行验证与真实结果
 
 基线单测 32 项，抖音模拟 61 项，Toy 模拟 15 项，4 倍降速备料和夜市各 60。这些是原版本记录。新一轮本机产物在忽略目录 `.agents_tmp/output/playwright/v1/`。
@@ -50,7 +52,7 @@
 
 以 `git status -sb`、`git log -6 --oneline`、`git ls-remote origin refs/heads/feat/xiaozhan-v1` 核对进度。每块连同交接独立提交推送。原草稿 0.0.7 已处理成功、未投稿，复核过唯一同名作品。新版本须先完成双端回归、官方 check、pack、双档模拟器，再仅更新该草稿，核实首屏校验，生成本地真机码。禁止发布、新建或重复上传。
 
-接着修结算升级入口、六格触控、特殊客人排位，再补无阻塞的拉花、扣盖、爪印动效。
+接着修六格触控及特殊客人排位，再补做杯动效。
 
 ## 5. 关键约束与已排雷结论
 

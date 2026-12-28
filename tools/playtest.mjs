@@ -409,6 +409,23 @@ await lazy.page.waitForFunction(() => PLAY.day().over, null, { timeout: 60000 })
 await lazy.page.waitForTimeout(1500);
 await lazy.shot('lose');
 check('没过就打烊，从第 1 局重来', await lazy.page.evaluate(() => PLAY.session.save.run.round === 1 && PLAY.session.save.run.cards.length === 0) && lazy.errors.length === 0);
+await lazy.tap('detail', 172, 1144);
+await lazy.page.waitForTimeout(1300);
+await lazy.shot('lose-upgrade');
+// 读一次实际绘制的文字，检查跳转结果，随后恢复画布方法。
+const pageText = async (p) => p.page.evaluate(async () => {
+  const ctx = document.querySelector('canvas').getContext('2d');
+  const labels = [];
+  const draw = ctx.fillText;
+  ctx.fillText = function (str, ...args) { labels.push(str); draw.call(this, str, ...args); };
+  try { await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))); }
+  finally { delete ctx.fillText; }
+  return labels;
+});
+check('打烊点升级直达磨豆机', (await pageText(lazy)).includes('磨豆机'));
+await lazy.tap('detail', -218, 62);
+await lazy.page.waitForTimeout(600);
+check('从升级页返回主菜单', (await pageText(lazy)).includes('开张'));
 await lazy.context.close();
 
 // 局外成长：买升级、看图鉴、调难度、五种天气、洗牌、凑组合、回主菜单

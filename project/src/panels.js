@@ -9,7 +9,7 @@ import { CARDS, COMBOS, combosOf } from './rogue.js';
 import { ROUNDS } from './rules.js';
 import { drawTail } from './tail.js';
 
-export const endRects = { next: { x: -262, y: 1090, w: 330, h: 108 }, menu: { x: 82, y: 1090, w: 180, h: 108 } };
+export const endRects = { next: { x: -262, y: 1090, w: 330, h: 108 }, up: { x: 82, y: 1090, w: 180, h: 108 } };
 export const rerollRect = { x: 162, y: 344, w: 100, h: 100 };
 // 顶栏左边的局数牌，点按区比画出来的大一圈。
 export const homeRect = { x: -274, y: 0, w: 120, h: 98 };
@@ -166,5 +166,5 @@ export function drawEnd(ctx, g, { report, best, age, t, pressed, ready, board })
   });
   if (!ready) return;
   drawButton(ctx, endRects.next, '再来一轮', t, pressed);
-  drawButton(ctx, endRects.menu, '升级', t, 0, 'key');
+  drawButton(ctx, endRects.up, '升级', t, 0, 'key');
 }
