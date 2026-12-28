@@ -114,7 +114,7 @@ export function drawUpgrades(ctx, g, { save, t, age, press, picked, bump }) {
     const { max } = UPGRADES[r.key];
     const price = priceOf(save.up, r.key);
     tile(ctx, r, i, age, picked === r.key, price === null ? '#ffd97a' : '#fff6e2', () => {
-      glyph(ctx, r.key, 0, -36 + (picked === r.key ? wave(t, 6) * 3 : 0), 84);
+      glyph(ctx, r.key, 0, -36 + (picked === r.key ? wave(t, 6) * 3 : 0), 84, 'upgrade');
       for (let k = 0; k < max; k++) ell(ctx, (k - (max - 1) / 2) * 20, 26, 7, 7, k < level ? '#ff8a3c' : '#e2d3c0', INK, 3);
       if (price === null) { star(ctx, 0, 62, 20, '#ff8a3c'); return; }
       boneIcon(ctx, -24, 62, 34);

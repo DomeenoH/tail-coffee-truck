@@ -1,8 +1,11 @@
 // 卡牌、升级和天气的图标。有官方图的用图，没有的用现成素材拼，再不行就用代码画。画在边长 100 的格子里。
+import { CARDS, EVENTS, UPGRADES } from './rogue.js';
 import { icon } from './art.js';
 import { INK, at, bone, box, ell, heart, line, medal, shape, star, text } from './draw.js';
 
-const pic = (name, x = 0, y = 0, size = 90, rot = 0) => (ctx) => icon(ctx, name, x, y, size, 1, rot);
+const pic = (name, x = 0, y = 0, size = 90, rot = 0) => (ctx) => {
+  if (!icon(ctx, name, x, y, size, 1, rot)) star(ctx, x, y, size * 0.38, '#ffae4a', rot);
+};
 const all = (...parts) => (ctx) => parts.forEach((part) => part(ctx));
 const label = (str, x, y, size, color = '#ffe37a') => (ctx) => text(ctx, str, x, y, size, color, { outline: INK, width: 9 });
 const flame = (x, y, s) => (ctx) => at(ctx, x, y, s, s, 0, () => {
@@ -96,8 +99,16 @@ const DRAW = {
   feast: all((ctx) => star(ctx, 0, 0, 44, '#ff6a4a', 0.4), (ctx) => star(ctx, 0, 0, 28, '#ffe37a')),
 };
 
-export function glyph(ctx, key, x, y, size) {
-  if (icon(ctx, `card/${key}`, x, y, size)) return;
+// tray 有两个用途，升级页显式指定分组，选卡和图鉴默认用卡牌。
+export function iconKey(key, group) {
+  if (group) return `${group}/${key}`;
+  if (Object.hasOwn(EVENTS, key)) return `weather/${key}`;
+  if (!Object.hasOwn(CARDS, key) && Object.hasOwn(UPGRADES, key)) return `upgrade/${key}`;
+  return `card/${key}`;
+}
+
+export function glyph(ctx, key, x, y, size, group) {
+  if (icon(ctx, iconKey(key, group), x, y, size)) return;
   const draw = DRAW[key];
   at(ctx, x, y, size / 100, size / 100, 0, () => {
     if (draw) draw(ctx);

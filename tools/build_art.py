@@ -74,7 +74,72 @@ def scaled(k):
     return lambda name, im: im.resize((round(im.width * k), round(im.height * k)), Image.LANCZOS)
 
 
+# 可选补图。按行从左到右；单图与整版同时存在时单图优先。
+EXTRA = [
+    ("card", "a", 3, "chain opener latteart black spark dice"),
+    ("card", "b", 3, "tray candy overheat vip twin frost"),
+    ("card", "c", 3, "auto interest allin"),
+    ("upgrade", "a", 3, "grinder jug shelf stool purse fan"),
+    ("upgrade", "b", 3, "tray charm belt shuffle clover gift"),
+    ("weather", "a", 5, "rain snow bloom night feast"),
+]
+
+
+def extra_icons(root):
+    result = {}
+    for group, part, cols, keys in EXTRA:
+        names = keys.split()
+        rows = len(names) // cols
+        source = root / f"icons-{group}-{part}"
+        sheet = None
+        for ext in (".png", ".jpeg", ".jpg"):
+            file = source.with_suffix(ext)
+            if file.exists():
+                sheet = read_icon(file)
+                break
+        for i, key in enumerate(names):
+            single = root / "icons" / group / f"{key}.png"
+            if single.exists():
+                cell = read_icon(single)
+            elif sheet is not None:
+                x, y = i % cols, i // cols
+                w, h = sheet.width / cols, sheet.height / rows
+                cell = sheet.crop((round(x*w), round(y*h), round((x+1)*w), round((y+1)*h)))
+            else:
+                continue
+            box = box_of(cell)
+            if not box:
+                raise ValueError(f"{single.name if single.exists() else source.name} 空格 {group}/{key}")
+            name = f"{group}/{key}"
+            result[name] = by_side(144)(name, cell.crop(box))
+    return result
+
+
+def read_icon(path):
+    im = Image.open(path).convert("RGBA")
+    if im.getchannel("A").getextrema()[0] < 255:
+        return im
+    r, g, b, _ = im.getpixel((0, 0))
+    if max(g - max(r, b), min(r, b) - g) < 100:
+        raise ValueError(f"{path.name} 请使用透明、纯洋红或纯绿背景")
+    return cutout(path)
+
+
+def pack_icons(icons):
+    # 仍然使用 art.js 已有的 icons.png 路径。没有补图时保持原图集布局。
+    if sum(im.width + 2 for im in icons.values()) <= 2048:
+        return pack("icons", icons)
+    stride, cols = 146, 12
+    out = Image.new("RGBA", (stride * cols, stride * ((len(icons) + cols - 1) // cols)))
+    for i, (name, im) in enumerate(icons.items()):
+        x, y = i % cols * stride, i // cols * stride
+        out.paste(im, (x, y))
+        frames[name] = ["icons", x, y, im.width, im.height]
+    save("icons", out)
+
+
 def main():
+    extras = extra_icons(GEN)  # 换图不合规时，先报错，不覆盖既有产物。
     OUT.mkdir(parents=True, exist_ok=True)
     for name, (file, height) in KEEPER.items():
         im = Image.open(GEN / f"{file}.png").convert("RGBA")
@@ -103,7 +168,8 @@ def main():
     for sheet, cols, rows, names in (("cards-rub", 3, 2, ["quick", "overtime", "third", "fresh", "keep", "helper"]),
                                      ("cards-guest", 2, 2, ["extra", "calm", "sweet", "lucky"]), ("cards-gamble", 3, 1, ["bulk", "blaze", "greed"])):
         icons.update({f"card/{key}": im for key, im in grid(sheet, cols, rows, names, by_side(144))})
-    pack("icons", icons)
+    icons.update(extras)
+    pack_icons(icons)
     rows = "".join(f"  '{name}': ['{f[0]}', {f[1]}, {f[2]}, {f[3]}, {f[4]}],\n" for name, f in frames.items())
     (ROOT / "project/src/frames.js").write_text(f"// 由 tools/build_art.py 生成，不要手改。名字: [图, x, y, 宽, 高]\nexport const FRAMES = {{\n{rows}}};\n", "utf8")
     print(f"合计 {sum(p.stat().st_size for p in OUT.iterdir()) / 1024:.0f} KB，{len(frames)} 格")
